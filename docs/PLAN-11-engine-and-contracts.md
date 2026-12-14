@@ -90,14 +90,18 @@ The 2D drawing never goes away: every stage keeps the plan editable on the map, 
 |---|---|---|---|
 | Copernicus GLO-30 (AWS `copernicus-dem-30m`, no sign-in) | Terrain for any site | Free under the Copernicus licence; view-service restriction from 2026-07-28, AWS impact UNVERIFIED | Primary DEM |
 | USGS 3DEP (`usgs-lidar-public`, EPT) | US sites, lidar-grade terrain | Public domain | US DEM |
+| USGS 3DEP 1 m DEM + lidar point cloud (LAZ) | First real site (D22): bare-earth terrain; canopy surface = first-return DSM − DTM | Public domain ("free of charge and without use restrictions"; check the record you download, one mirror says CC BY 4.0) | WAVE-10 T10.5 |
+| USGS topo maps (US Topo GeoPDF/GeoTIFF, historical scans via topoView) | **The scanned map**: display layer draped on terrain; drawing reference | Public domain | WAVE-10 T10.5, WAVE-12 T12.2 |
+| USDA NAIP orthoimagery (60 cm, leaf-on) | Display imagery draped on terrain | Public domain, credit requested | WAVE-10 T10.5, WAVE-12 T12.2 |
+| NPS park boundaries, trails, roads | Geofence context, no-fly labels | Boundaries CC0 (data.gov); trails/roads US government works, per-dataset licence UNVERIFIED | WAVE-10 T10.5 |
 | Overture Maps buildings | Footprints, `height`, `num_floors` | ODbL (+ CC BY 4.0 sources); attribution required | Primary buildings |
 | OpenStreetMap | `height`, `building:levels` (×3 m when no height) | ODbL | Fallback |
 | Own scans via OpenDroneMap | S3 meshes | Ours | WAVE-13 |
 | Synthetic worlds (procedural, gz) | Experiments with exact ground truth | Ours | WAVE-10, 14 |
-| Google Photorealistic 3D Tiles | **Display only** | Terms forbid caching, pre-fetching, deriving or tracing 3D objects, and "non-visualization" uses; attributions must be shown in a line (RESEARCH-04 §B) | HUMAN-08 optional |
+| Google Photorealistic 3D Tiles | **Display only**; deferred (D24): outside cities Google has terrain + satellite imagery, not 3D surfaces | Terms forbid caching, pre-fetching, deriving or tracing 3D objects, and "non-visualization" uses; attributions must be shown in a line (RESEARCH-04 §B) | HUMAN-08 optional |
 | Cesium ion | Display alternative | Separate terms, UNVERIFIED | Not planned |
 
-Site packs: an offline Python tool (WAVE-10) crops data to a site and writes `public/sites/<id>/{site.json, terrain.json, buildings.json, ATTRIBUTION.md}`. Planning reads only site packs. A Biome/`tsc` path rule keeps `src/lib/engine/**` from importing the display-tiles module.
+Site packs: an offline Python tool (WAVE-10) crops data to a site and writes `public/sites/<id>/{site.json, terrain.json, buildings.json, ATTRIBUTION.md}`, plus optional `surface.json` (DSM incl. canopy) and display rasters (`display/*.jpg` with bounds). `site.json` carries a `regulatory` block when flying the real place is prohibited. Planning reads only site packs. A Biome/`tsc` path rule keeps `src/lib/engine/**` from importing the display-tiles module.
 
 ## 6. Safety layers
 

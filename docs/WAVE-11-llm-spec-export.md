@@ -19,7 +19,7 @@ Design: [PLAN-11 §2, §6, §8](PLAN-11-engine-and-contracts.md), E1 in [PLAN-12
 
 ### T11.3 — Exporters (engine)
 - Files: `engine/crates/droneos-engine/src/export/{mod.rs,qgc.rs,wpml.rs,zip.rs}`, `engine/crates/droneos-engine/tests/export.rs`, `engine/fixtures/export/**`, `engine/crates/droneos-engine-wasm/src/lib.rs`
-- Do: QGC `.plan` v1 (simple items, `MAV_CMD_DO_SET_CAM_TRIGG_DIST`, geofence, home); DJI KMZ = stored (uncompressed) ZIP written by `zip.rs` with CRC32 (no new crate) containing `wpmz/template.kml` and `wpmz/waylines.wpml`; height mode recorded; both carry "Simulation-validated only. Not validated for flight." and the SHA-256 of the approved `CompiledMission` (implement SHA-256 in `export/sha256.rs` with NIST test vectors, or add `sha2` with a PLAN-01 row; pick one and record it). Expose `exportMission(json, format)` in WASM.
+- Do: QGC `.plan` v1 (simple items, `MAV_CMD_DO_SET_CAM_TRIGG_DIST`, geofence, home); DJI KMZ = stored (uncompressed) ZIP written by `zip.rs` with CRC32 (no new crate) containing `wpmz/template.kml` and `wpmz/waylines.wpml`; height mode recorded; both carry "Simulation-validated only. Not validated for flight." (plus "FLIGHT PROHIBITED AT THIS SITE: <authority>" when the site pack has `regulatory.flight_prohibited`) and the SHA-256 of the approved `CompiledMission` (implement SHA-256 in `export/sha256.rs` with NIST test vectors, or add `sha2` with a PLAN-01 row; pick one and record it). Expose `exportMission(json, format)` in WASM.
 - Tests: golden files; ZIP opens with Python `zipfile` (`sim/tests` not owned — use a Rust test that re-parses the central directory); QGC JSON parses and has `fileType: "Plan"`; hash changes when one waypoint moves.
 - Acceptance: `(cd engine && cargo test --test export)`
 

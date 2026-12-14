@@ -31,7 +31,8 @@
 | HUMAN-05 record-sitl-replays | pending |
 | HUMAN-06 demo-video-dns | pending |
 | HUMAN-07 workstation-rust-gpu | pending |
-| HUMAN-08 google-tiles-key (optional) | pending |
+| HUMAN-08 google-tiles-key (optional) | deferred (PLAN-10 D24) |
+| HUMAN-09 build-yosemite-site-pack | pending (after WAVE-10) |
 
 ## Blockers
 | 2026-10-15 | WAVE-07-e2e-deploy-release.md | blocked-human | HUMAN-02 (Vercel deploy) verification failed.   - Doc: docs/HUMAN-02-vercel-deploy.md   - Command (run from P3-droneos-mission-copilot): test -n "$DEMO_URL" && curl -fsS "$DEMO_URL/api/plan" | grep -q '"live_available"' && curl -fsS -o /dev/null "$DEMO_URL/replays/north-roof/manifest.json"   - Exit code: 1   - Output: none. DEMO_URL is unset in this shell, so the first test fails and curl never runs.   - Cause: HUMAN-02 steps 1-7 (Vercel deploy, export DEMO_URL, GitHub variable) are not done or not exported to this shell.   - Next: deploy on Vercel, export DEMO_URL=https://<project>.vercel.app in your shell profile, rerun the command, then rerun WAVE-07. |
@@ -40,6 +41,7 @@
 
 - 2026-12-14: platform expansion designed (PLAN-10…13, INTERFACE-01, RESEARCH-04, WAVE-08…18). Rust engine spike committed in `engine/`. Start the loop with `{from: 8}` because WAVE-07 is blocked on HUMAN-02.
 - 2026-12-14: owner decided DroneOS and NeuroGenesis stay separate applications (NeuroGenesis DD-18). INTERFACE-01 0.2.0 is DroneOS-only; DroneOS is not NeuroGenesis R3 and never counts toward K2. Open: who trains the E4 learned arm (PLAN-10 §9 Q5).
+- 2026-12-14: owner decisions D21–D25 (PLAN-10 §2): metrics wait for NeuroGenesis; first site Yosemite Tenaya Canyon (WAVE-10 T10.5, HUMAN-09); PX4 pinned to `v1.18.0`; open-data display, Google key deferred; training in a separate swarm project.
 
 ## Cross-review 2026-10-14
 - WAVE-01 T01.2: dropped `pnpm build` + `pnpm e2e` from task acceptance (collide with T01.1 edits); `playwright test --list` instead; both stay in the wave gate.

@@ -13,11 +13,11 @@ Design: [PLAN-11 §9](PLAN-11-engine-and-contracts.md). Only T12.1 edits `packag
 
 ### T12.2 — three.js 3D scene library and component
 - Files: `src/lib/view3d/{scene.ts,terrain-mesh.ts,buildings.ts,route.ts,camera.ts,tokens.ts}`, `src/lib/view3d/*.test.ts`, `src/components/Mission3D.tsx`, `src/components/Mission3D.module.css`
-- Do: ENU metres, Z up (engine frame). Pure builders return geometry buffers: terrain mesh from `Terrain::Grid` (decimated to ≤ 65k vertices), extruded buildings, route ribbon with vertical "AGL curtains" to the ground, waypoint markers coloured + labelled by violation, drone pose from replay `sampleAt(t)`, swarm-ready (N drones). `Mission3D` owns only the renderer lifecycle: `WebGPURenderer` with automatic WebGL 2 fallback, orbit controls, `prefers-reduced-motion` honoured, a text label `3D PREVIEW`. `tokens.ts` holds colours shared with the NeuroGenesis 3D Previews (INTERFACE-01 §2).
-- Tests: builders on fixtures (vertex counts, bounds, a curtain per waypoint, decimation cap); no three.js renderer in unit tests.
+- Do: ENU metres, Z up (engine frame). Pure builders return geometry buffers: terrain mesh from `Terrain::Grid` (decimated to ≤ 65k vertices), extruded buildings, route ribbon with vertical "AGL curtains" to the ground, waypoint markers coloured + labelled by violation, drone pose from replay `sampleAt(t)`, swarm-ready (N drones); canopy surface as a translucent layer when the pack has `surface.json`; **drape** a site display raster (NAIP or the scanned topo map, D22/D24) on the terrain mesh with UVs from its bounds, layer toggle and attribution line: the scanned 2D map lifted onto 3D terrain. `Mission3D` owns only the renderer lifecycle: `WebGPURenderer` with automatic WebGL 2 fallback, orbit controls, `prefers-reduced-motion` honoured, a text label `3D PREVIEW`. `tokens.ts` holds colours in the visual style of the NeuroGenesis 3D Previews (borrowed style, no shared contract).
+- Tests: builders on fixtures (vertex counts, bounds, a curtain per waypoint, decimation cap, drape UVs at the raster corners); no three.js renderer in unit tests.
 - Acceptance: `pnpm vitest run src/lib/view3d`
 
-### T12.3 — Photoreal display layer (optional)
+### T12.3 — Photoreal display layer (optional; deferred by D24, build only once a key exists)
 - Files: `src/lib/view3d/photoreal.ts`, `src/lib/view3d/photoreal.test.ts`, `src/components/PhotorealToggle.tsx`, `.env.example`
 - Do: when `NEXT_PUBLIC_GOOGLE_TILES_KEY` is set, a toggle loads Google Photorealistic 3D Tiles through `3d-tiles-renderer` **for display only**: no caching beyond HTTP `max-age`, no geometry extraction, attributions aggregated in one line, label `PHOTOREAL DISPLAY ONLY`. A test asserts that nothing under `src/lib/engine/**` or `src/lib/sites*` imports `photoreal.ts` (static import scan).
 - Tests: attribution line builder; toggle hidden without key; import-boundary test.

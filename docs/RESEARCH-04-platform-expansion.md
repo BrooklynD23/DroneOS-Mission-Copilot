@@ -83,9 +83,23 @@ Google Photorealistic 3D Tiles ([policies](https://developers.google.com/maps/do
 | WASM size | `wasm-bindgen --remove-name-section …` | 209,781 B raw, 80,782 B gzip |
 | Turf concave check | probe script | `booleanWithin` correctly rejects legs crossing a notch (no TS bug) |
 
+## G. First real site: national park (2026-12-14)
+
+| Item | Finding | Link |
+|---|---|---|
+| 3DEP 1 m DEM + lidar point cloud | Sample boxes returned 1 m DEM and LPC in: Zion (2016 QL1/QL2), Yosemite (`CA_YosemiteNP_2019`), Grand Canyon (2019, plus NW 2026-10), Great Smoky Mountains (2016/2018), Rocky Mountain (2020/2021). Mount Rainier only partial (LPC 2007–08). Coverage beyond the sample boxes UNVERIFIED | [TNM products API](https://tnmaccess.nationalmap.gov/api/v1/products) |
+| 3DEP licence | "Free of charge and without use restrictions" (public domain); one data.gov mirror record says CC BY 4.0 (OpenTopography host), so check the record used | [USGS](https://www.usgs.gov/3d-elevation-program/about-3dep-products-services), [data.gov](https://catalog.data.gov/dataset/1-meter-digital-elevation-models-dems-usgs-national-map-3dep-downloadable-data-collection) |
+| Canopy | LAZ keeps all returns, so DSM (first return) − DTM gives canopy height; no national 3DEP DSM product found (UNVERIFIED) | [LPC record](https://catalog.data.gov/dataset/lidar-point-cloud-usgs-national-map-3dep-downloadable-data-collection) |
+| Scanned maps | US Topo (2009+) and historical topo scans (1884–2006) free via topoView as GeoPDF/GeoTIFF/JPEG/KMZ; georeferenced; public domain | [topoView](https://ngmdb.usgs.gov/topoview/about/), [USGS copyright](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) |
+| NPS park maps (Harpers Ferry Center) | Public domain, ~1,000 free as JPEG/PDF/Adobe files; georeferencing UNVERIFIED (likely plain PDFs); no NPS seal or implied endorsement | [NPS cartography](https://www.nps.gov/carto/app/), [HFC](https://npgallery.nps.gov/HFC/About) |
+| NPS drone rule | Policy Memo 14-05 rescinded 2024-10-01 and moved to RM-60 ch. 12: each park compendium prohibits launching, landing or operating uncrewed aircraft except with the superintendent's written approval (36 CFR 1.5); no 2025–26 change found | [RM-60 ch. 12](https://www.nps.gov/subjects/aviation/upload/RM60_Chapter-12_Uncrewed-Aircraft-Systems-508-signed.pdf), [NPS article](https://www.nps.gov/articles/uncrewed-aircraft-in-the-national-parks.htm) |
+| NAIP | 60 cm since 2019 (some states 30 cm), leaf-on, ~3-year cycle; public domain with credit requested; per-park coverage UNVERIFIED (statewide, so likely) | [USGS EROS](https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip), [GEE catalog](https://developers.google.com/earth-engine/datasets/catalog/USDA_NAIP_DOQQ) |
+| Google 3D Tiles outside cities | "3D terrain data is available worldwide"; 3D surface (buildings, trees) only in highlighted areas, so parks likely get terrain + imagery only (reading, UNVERIFIED per park) | [coverage](https://developers.google.com/maps/documentation/javascript/3d/coverage) |
+| NPS open data | Boundaries CC0 on data.gov; trails/roads as US government works (per-dataset UNVERIFIED); cultural-resource data needs permission | [NPS open data](https://public-nps.opendata.arcgis.com/), [boundaries](https://catalog.data.gov/dataset/administrative-boundaries-of-national-park-system-units-national-geospatial-data-asset-ngd-48118), [map services](https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets) |
+| Pick | **Yosemite, Tenaya Canyon mouth / Mirror Lake / base of Half Dome**, box SW 37.733 N, 119.575 W; NE 37.751 N, 119.552 W (inside the 11SKB lidar tiles the API returned). Zion has better lidar (QL1) but little canopy; the Smokies have canopy but no walls | research agent, 2026-12-14 |
+
 ## Open items
 
-1. Confirm the PX4 `v1.18.0` SITL image tag, then update AGENT.md and PLAN-01 §7 (owner decision, PLAN-10 §9).
-2. Read the Copernicus licence text; check the July 2026 change against AWS access.
-3. Confirm `NAV_DLL_ACT` / `COM_DL_LOSS_T` defaults for v1.18.
-4. Pin MapLibre draw tooling in WAVE-12 (Geoman has a MapLibre build; version UNVERIFIED).
+1. Read the Copernicus licence text; check the July 2026 change against AWS access.
+2. Confirm `NAV_DLL_ACT` / `COM_DL_LOSS_T` defaults for v1.18.
+3. Pin MapLibre draw tooling in WAVE-12 (Geoman has a MapLibre build; version UNVERIFIED).

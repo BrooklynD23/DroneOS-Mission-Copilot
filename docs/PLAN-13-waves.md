@@ -10,7 +10,7 @@ Common gate core for WAVE-08+: `pnpm lint && pnpm test && pnpm build && uv run -
 |---|---|---|---|---|---|---|
 | [WAVE-08](WAVE-08-engine-foundation.md) | Engine | Engine in CI, all pattern contracts, WASM packaged for the app, Python wheel in `sim/` | T08.1 engine restructure + CI + WASM package · T08.2 zod contracts for every pattern · T08.3 Python wheel + 2.5D oracle | 06 | WASM drift, parity 100/100 ×3 | 22 |
 | [WAVE-09](WAVE-09-pattern-compilers.md) | Patterns | Every S0/S1 pattern compiles, plus TS wrapper | T09.1 TS engine wrapper + drift test · T09.2 area family · T09.3 linear + UTM guard · T09.4 orbit/perimeter/panorama/patrol/POI · T09.5 SAR + spray · T09.6 split-by-battery | 08 | oracle on every pattern fixture | 34 |
-| [WAVE-10](WAVE-10-world-data.md) | 3D lift | Site packs (terrain + buildings), synthetic worlds, S2 obstacle checks | T10.1 world pipeline · T10.2 synthetic worlds · T10.3 site-pack contract + loader + 2 packs · T10.4 obstacle clearance (engine + oracle) | 09 | pack validation, oracle parity | 24 |
+| [WAVE-10](WAVE-10-world-data.md) | 3D lift | Site packs (terrain + buildings), synthetic worlds, S2 obstacle checks | T10.1 world pipeline · T10.2 synthetic worlds · T10.3 site-pack contract + loader + 2 packs · T10.4 obstacle + canopy clearance (engine + oracle) · T10.5 Yosemite site tooling | 09 | pack validation, oracle parity | 30 |
 | [WAVE-11](WAVE-11-llm-spec-export.md) | Copilot | LLM writes specs; API v2 on the engine; exporters; spec review UI | T11.1 LLM spec/raw + E1 harness · T11.2 `/api/plan` v2 + flow, retire TS validator · T11.3 exporters (QGC, DJI KMZ) · T11.4 spec review + export UI | 10 | `pnpm e2e` | 30 |
 | [WAVE-12](WAVE-12-viewer.md) | Viewer | MapLibre editor + three.js 3D view (+ optional photoreal display) | T12.1 MapLibre editor · T12.2 3D scene lib + component · T12.3 photoreal display (optional key) · T12.4 3D e2e | 11 | `pnpm e2e`, bundle budget | 28 |
 | [WAVE-13](WAVE-13-structure-3d.md) | Patterns S2/S3 | Building scans and mesh viewpoint planning | T13.1 structure/facade/line-follow · T13.2 viewpoint_3d on meshes · T13.3 mesh import + ODM tooling · T13.4 coverage view | 12 | coverage fixtures | 30 |
@@ -19,7 +19,7 @@ Common gate core for WAVE-08+: `pnpm lint && pnpm test && pnpm build && uv run -
 | [WAVE-16](WAVE-16-swarm-research-api.md) | Swarm research | Python SwarmEnv, E4 preregistration and baseline runs, policy-in-the-loop eval | T16.1 SwarmEnv/Batch · T16.2 EXP-04 + baseline · T16.3 policy arm | 15 | baseline reproducible | 18 |
 | [WAVE-17](WAVE-17-tier-b-sitl.md) | Autonomy | PX4 SITL with link proxy and failure injection; Tier A calibration; recorded fault replays | T17.1 link proxy · T17.2 onboard ↔ MAVLink + fault runner · T17.3 calibration + replays | 16 (+HUMAN-04) | proxy unit tests in CI; SITL local | 28 |
 | [WAVE-18](WAVE-18-research-ui.md) | Research UI | Fault timelines, swarm replay, contingency evidence, experiments page | T18.1 fault timeline · T18.2 swarm replay · T18.3 report + experiments page · T18.4 e2e | 17 | `pnpm e2e` | 22 |
-| | | | | | **Total** | **302** |
+| | | | | | **Total** | **308** |
 
 ```mermaid
 graph LR
@@ -27,6 +27,7 @@ graph LR
   W9 --> W14[14 Tier A + onboard] --> W15[15 harness + swarm] --> W16[16 swarm research API] --> W17[17 Tier B SITL] --> W18[18 research UI]
   H4[HUMAN-04 Docker] -.-> W17
   H8[HUMAN-08 Google key, optional] -.-> W12
+  W10 --> H9[HUMAN-09 Yosemite pack]
   H7[HUMAN-07 workstation GPU] -.-> E4[E4 training, swarm training project]
   E4 -.PolicyFile.-> W16
 ```
@@ -38,7 +39,8 @@ The loop runs waves in number order, so WAVE-14 runs after WAVE-13 even though i
 | Doc | Needed before | Blocks a code wave? |
 |---|---|---|
 | [HUMAN-07](HUMAN-07-workstation-rust-gpu.md) Workstation: Rust, maturin, CUDA, Docker | Big Tier A sweeps, E4 training, ODM | No (CI runs small sweeps) |
-| [HUMAN-08](HUMAN-08-google-tiles-key.md) Google Map Tiles key (optional) | Photoreal display | No (feature hidden without key) |
+| [HUMAN-08](HUMAN-08-google-tiles-key.md) Google Map Tiles key (optional, deferred by D24) | Photoreal display | No (feature hidden without key) |
+| [HUMAN-09](HUMAN-09-build-yosemite-site-pack.md) Build the Yosemite site pack | Real-site demos and E2/E3 runs on real terrain | No (tooling and fixtures ship in WAVE-10 T10.5) |
 
 ## Ownership suggestion
 

@@ -30,6 +30,11 @@ The MVP turns one sentence into a short list of waypoints and proves every check
 | D18 | Autonomy on lost link? | **Pre-approved envelope** enforced by an onboard Rust safety guard; no LLM onboard | PLAN-12 §4 |
 | D19 | GNSS-denied fallbacks? | **VIO + terrain/map matching + swarm cooperative nav** | PLAN-12 §6 |
 | D20 | Fault types? | **All four groups**: comms, GNSS (incl. spoofing), actuator/airframe, sensors and power | PLAN-12 §3 |
+| D21 | D̃_H and G definitions? (follow-up, 2026-12-14) | **Wait for NeuroGenesis** to freeze theirs, then copy them in as DroneOS definitions | INTERFACE-01 §4: env records raw `P(t)` and signed `P₋ᵢ`; metrics are versioned functions over stored records; EXP-04 not preregistered until then |
+| D22 | First real site? | **A real national park, from scanned maps, to stress-test outside urban areas.** Recommended and adopted as default: **Yosemite, Tenaya Canyon mouth / Mirror Lake / base of Half Dome** (about 2 × 2 km) | WAVE-10 T10.5, HUMAN-09; RESEARCH-04 §G. Simulation only: flying there is prohibited (NPS RM-60, 36 CFR 1.5) |
+| D23 | PX4 pin? | **Bump to stable `v1.18.0`** | Done: tag confirmed on Docker Hub 2026-12-14 |
+| D24 | Photoreal display? | Owner asked for a recommendation; adopted **open data only for now**: NAIP orthoimagery and the scanned USGS topo map draped on 3DEP terrain. Google key (HUMAN-08) deferred | WAVE-12 T12.2; T12.3 stays optional and unbuilt until a key exists |
+| D25 | Who trains the learned swarm arm? | **A separate swarm training project**; DroneOS keeps the abstraction (env API, `PolicyFile`, evaluation) | INTERFACE-01 §2, §5; WAVE-15 T15.4, WAVE-16 |
 
 ### Why Rust over C++ (D9)
 
@@ -127,11 +132,12 @@ What remains is borrowed ideas, not links. Source: the NeuroGenesis Program Repo
 | Simulated robustness overstated as real | Med | Labels: `TIER A SIM`, `PX4 SITL`, `NOT VALIDATED FOR FLIGHT` on exports |
 | VIO licence (OpenVINS is GPL-3.0) | Low | Run as a separate process over ROS/MAVLink, never linked into the engine (PLAN-12 §6) |
 | 3080 VRAM too small for Isaac Sim (docs ask 16 GB) | Known | Isaac Sim is not in the plan; Tier A + gz only |
+| National-park site read as permission to fly there | Med | Drones are prohibited in national parks without the superintendent's written approval (NPS RM-60 ch. 12, 36 CFR 1.5). The site pack carries a `regulatory` block; the UI and every export say `FLIGHT PROHIBITED AT THIS SITE`; simulation only |
 
 ## 9. Open questions for the owner
 
-1. Settle the DroneOS definitions of D̃_H and G before WAVE-15 (INTERFACE-01 §4; the NeuroGenesis review suggestions listed in its §8 are optional input, not binding).
-2. Pick one real site (or a few) for the first committed site pack (terrain + buildings), or stay with synthetic sites until WAVE-10.
-3. Bump the PX4 SITL pin from `v1.18.0-rc1` to the now-stable `v1.18.0` once its image tag is confirmed (RESEARCH-04 §D).
-4. Do you want a Google Maps Platform key for photorealistic display (HUMAN-08), or open-data display only?
-5. With NeuroGenesis separate, who trains the E4 learned arm: a DroneOS training script (new deps, a PLAN-01 row), an outside trainer through the Python API, or no learned arm (E4 runs the baseline only)? Needed before WAVE-16 T16.3.
+Answered 2026-12-14 as D21–D25 (§2). Still open:
+
+1. **Confirm the site:** Yosemite, Tenaya Canyon box (SW 37.733 N, 119.575 W; NE 37.751 N, 119.552 W) is the recommended default. If you had a specific park or scanned map in mind, name it; the pipeline is park-agnostic and only the box and source files change (HUMAN-09).
+2. **NeuroGenesis freeze (D21):** tell this project when NeuroGenesis freezes D̃_H and G, so they can be copied into INTERFACE-01 §4 before EXP-04 is preregistered.
+3. **Swarm training project (D25):** name and create it when E4 training is near (after WAVE-16). Nothing in DroneOS waits on it.

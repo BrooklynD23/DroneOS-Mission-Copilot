@@ -86,7 +86,7 @@ Run: ask Claude Code "run the loop-build workflow", or `Workflow({name:'loop-bui
 | Components, contracts, tree, stack, provider, security | [PLAN-01](docs/PLAN-01-architecture.md) |
 | Wave map | [PLAN-02](docs/PLAN-02-waves.md), [STATUS](docs/STATUS.md) |
 | Task details | `docs/WAVE-00…18-*.md` |
-| Human-only setup | `docs/HUMAN-01…08-*.md` |
+| Human-only setup | `docs/HUMAN-01…09-*.md` |
 | Version/link evidence | [RESEARCH-01](docs/RESEARCH-01-web-stack-hosting.md), [RESEARCH-02](docs/RESEARCH-02-sim-stack.md), [RESEARCH-03](docs/RESEARCH-03-repo-answers-deepwiki.md), [RESEARCH-04](docs/RESEARCH-04-platform-expansion.md) |
 | Platform expansion (all mission types, flatten-to-3D, onboard autonomy, swarm) | [PLAN-10](docs/PLAN-10-platform-expansion.md), [PLAN-11](docs/PLAN-11-engine-and-contracts.md), [PLAN-12](docs/PLAN-12-autonomy-sim-swarm.md), [PLAN-13](docs/PLAN-13-waves.md) |
 | Swarm research interface (NeuroGenesis is a separate app) | [INTERFACE-01](docs/INTERFACE-01-neurogenesis.md) |

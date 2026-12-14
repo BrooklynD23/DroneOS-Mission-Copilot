@@ -147,7 +147,7 @@ footer{font-size:14px;color:var(--mute)}
   <div class="kpi"><b>19</b><span>mission patterns, plus 2 modifiers</span></div>
   <div class="kpi"><b>100/100</b><span>Rust validator matches TypeScript, native, WASM and Python</span></div>
   <div class="kpi"><b>79 KB</b><span>engine WASM, gzipped</span></div>
-  <div class="kpi"><b>11 waves</b><span>WAVE-08 to 18, about 302 hours [estimate]</span></div>
+  <div class="kpi"><b>11 waves</b><span>WAVE-08 to 18, about 308 hours [estimate]</span></div>
   <div class="kpi"><b>0</b><span>envelope breaches allowed in any simulated run</span></div>
 </div>
 </div>
@@ -159,7 +159,7 @@ footer{font-size:14px;color:var(--mute)}
 
 <section class="band" id="decisions">
 <div class="wrap">
-<h2>Twenty decisions fix the shape</h2>
+<h2>Twenty-five decisions fix the shape</h2>
 <p>From the design interview on 14 December 2026. Two of them (D9 engine, D15 viewer) were your questions back to me; the recommendation is recorded with its reason.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Question</th><th>Decision</th></tr></thead><tbody id="dec"></tbody></table></div>
 </div>
@@ -279,13 +279,14 @@ footer{font-size:14px;color:var(--mute)}
 
 <section class="band tint" id="open">
 <div class="wrap">
-<h2>Five answers needed from you</h2>
+<h2>Your answers, and what is still open</h2>
 <ul class="list">
-<li><b>Metric definitions</b>Settle the DroneOS definitions of D̃_H and Gini G before WAVE-15. The NeuroGenesis review left optional suggestions, such as per-step recovery curves; they aren't binding.</li>
-<li><b>First real site</b>Pick a real site for the first terrain and buildings pack, or stay with synthetic worlds until WAVE-10.</li>
-<li><b>PX4 pin</b>PX4 v1.18.0 is now stable; the repo pins v1.18.0-rc1. Bump once the SITL image tag is confirmed.</li>
-<li><b>Photoreal display</b>Add a Google Map Tiles key (HUMAN-08), or keep display to open data only.</li>
-<li><b>Learned swarm trainer</b>With NeuroGenesis separate, who trains the E4 learned arm: a DroneOS training script, an outside trainer through the Python API, or none (baseline only)? Needed before WAVE-16.</li>
+<li><b>D21 · Metrics</b>D̃_H and G wait for NeuroGenesis to freeze theirs. Until then the swarm environment records raw recovery curves, and the metrics are versioned functions you can recompute from stored runs.</li>
+<li><b>D22 · First real site</b>A national park from scanned maps, to stress-test outside cities. Recommended default: Yosemite, Tenaya Canyon by Mirror Lake and Half Dome (about 2 × 2 km). It has 2019 lidar, granite walls that block GPS and radio, and forest canopy. Simulation only: drones are banned in national parks.</li>
+<li><b>D23 · PX4 pin</b>Done: pinned to the stable <code>v1.18.0</code> image.</li>
+<li><b>D24 · Display</b>Open data only for now: NAIP aerial imagery and the scanned USGS topo map draped on lidar terrain. The Google key is deferred, since parks get terrain and imagery there, not 3D surfaces.</li>
+<li><b>D25 · Swarm training</b>Training happens in a separate swarm project. DroneOS keeps the environment API, a policy file format and the evaluation.</li>
+<li><b>Still open</b>Confirm Yosemite or name your park or map; say when NeuroGenesis freezes D̃_H and G; create the swarm training project when E4 is near.</li>
 </ul>
 <footer style="margin-top:24px">Source: branch <code>claude/keen-hypatia-536dyp</code> of DroneOS-Mission-Copilot · <code>docs/PLAN-10…13</code>, <code>INTERFACE-01</code>, <code>RESEARCH-04</code>, <code>WAVE-08…18</code>, <code>engine/</code>. Spike numbers measured 2026-12-14.</footer>
 </div>
@@ -362,7 +363,7 @@ const D=[["D1","Link to NeuroGenesis","Superseded: separate applications (2026-1
 ["D8","First slice","No deadline; all tracks in dependency order"],
 ["D9","Engine language","Rust → WASM + PyO3 (recommended after you asked)"],
 ["D10","Validator home","Rust validator + independent Python oracle"],
-["D11","3D data","Open data for planning; Google/Cesium tiles for display only"],
+["D11","3D data","Open data for planning; Google/Cesium tiles for display only (deferred, D24)"],
 ["D12","Working with NeuroGenesis","Superseded: interface doc not adopted; DroneOS-only"],
 ["D13","Swarm replanning","Classical baseline + learned arm"],
 ["D14","Edge AI","Onboard replanning through lost link, bad GPS, broken parts, noise"],
@@ -371,7 +372,12 @@ const D=[["D1","Link to NeuroGenesis","Superseded: separate applications (2026-1
 ["D17","Failure simulation","Three tiers: fast Rust sim, PX4 SITL + Gazebo, replays"],
 ["D18","Autonomy on lost link","Pre-approved envelope enforced by an onboard guard; no LLM onboard"],
 ["D19","GPS-denied fallbacks","Visual-inertial odometry + terrain matching + swarm cooperative nav"],
-["D20","Fault groups","Comms, GNSS (incl. spoofing detection), actuator/airframe, sensors and power"]];
+["D20","Fault groups","Comms, GNSS (incl. spoofing detection), actuator/airframe, sensors and power"],
+["D21","Metric definitions","Wait for NeuroGenesis; record raw curves, version the metrics"],
+["D22","First real site","National park from scanned maps: Yosemite, Tenaya Canyon (default)"],
+["D23","PX4 pin","Stable v1.18.0"],
+["D24","Photoreal display","Open data (NAIP + scanned topo on lidar terrain); Google key deferred"],
+["D25","Swarm training","Separate swarm project; DroneOS keeps env API, policy file, evaluation"]];
 $('dec').innerHTML=D.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
 
 /* ---------- patterns ---------- */
@@ -445,7 +451,7 @@ const EX=[["E1","Does a typed spec cut constraint violations compared with raw w
 $('ex').innerHTML=EX.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
 
 /* ---------- waves ---------- */
-const W=[["08","Engine foundation","CI, contracts, WASM in app, Python wheel",22],["09","Pattern compilers","Every S0/S1 pattern + TS wrapper",34],["10","World data","Site packs, synthetic worlds, obstacles",24],["11","LLM spec + export","API v2, QGC / KMZ export, spec UI",30],["12","Viewer","MapLibre editor, three.js 3D",28],["13","Structure + 3D","Facades, mesh viewpoints",30],["14","Tier A + onboard","Simulator, onboard runtime, envelope",34],["15","Harness + swarm","Monte Carlo, CBBA-lite, metrics",32],["16","Swarm research API","Python SwarmEnv, E4 baseline",18],["17","Tier B SITL","PX4 faults, link proxy, calibration",28,1],["18","Research UI","Fault timelines, swarm replay, experiments",22]];
+const W=[["08","Engine foundation","CI, contracts, WASM in app, Python wheel",22],["09","Pattern compilers","Every S0/S1 pattern + TS wrapper",34],["10","World data","Site packs, synthetic worlds, obstacles, Yosemite tooling",30],["11","LLM spec + export","API v2, QGC / KMZ export, spec UI",30],["12","Viewer","MapLibre editor, three.js 3D",28],["13","Structure + 3D","Facades, mesh viewpoints",30],["14","Tier A + onboard","Simulator, onboard runtime, envelope",34],["15","Harness + swarm","Monte Carlo, CBBA-lite, metrics",32],["16","Swarm research API","Python SwarmEnv, E4 baseline",18],["17","Tier B SITL","PX4 faults, link proxy, calibration",28,1],["18","Research UI","Fault timelines, swarm replay, experiments",22]];
 let acc=0;const tot=W.reduce((a,w)=>a+w[3],0);
 $('gantt').innerHTML=W.map(w=>{const l=acc/tot*100,wd=w[3]/tot*100;acc+=w[3];return `<div class="g"><div><b>WAVE-${w[0]} · ${esc(w[1])}</b><small>${esc(w[2])}</small></div><div class="t"><i class="${w[4]?'h':''}" style="left:${l.toFixed(2)}%;width:${wd.toFixed(2)}%"></i></div><div class="v">${w[3]} h</div></div>`;}).join('');
 
