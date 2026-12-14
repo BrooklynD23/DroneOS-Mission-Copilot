@@ -19,16 +19,16 @@ Design: [PLAN-12 §2, §7–8](PLAN-12-autonomy-sim-swarm.md), [INTERFACE-01](IN
 
 ### T15.3 — INTERFACE-01 schemas and metrics
 - Files: `engine/crates/droneos-metrics/**`, `src/lib/schema/interface01.ts`, `src/lib/schema/interface01.test.ts`, `schemas/interface-01/*.json`, `scripts/export-schema.ts`
-- Do: zod + JSON Schema for `SwarmScenario`, `FaultEvent`, `FaultSchedule`, `RunRecord`; Rust `droneos-metrics` computes `P`, `P_pre`, `P_dmg`, D̃_H and Gini G exactly as INTERFACE-01 §4 (DroneOS definitions, provisional until EXP-04) with the undefined-denominator rule.
-- Tests: hand-computed fixtures for D̃_H and G (even impact → G = 0, one unit carries all → G = (n−1)/n); schema drift.
+- Do: zod + JSON Schema for `SwarmScenario`, `FaultEvent`, `FaultSchedule`, `RunRecord`; the swarm env records raw data only (`P`, `P(t)` curves for pre/dmg/recovery, `P_pre`, `P_dmg`, signed `P_{−i}`, `layout_id`). Rust `droneos-metrics` derives D̃_H and Gini G from stored RunRecords as versioned functions (`metrics_version = "provisional-0"`, INTERFACE-01 §4) with the undefined-denominator rule and G averaged over layouts; a new version must reproduce from the same records without rerunning (owner decision D21: final definitions wait for NeuroGenesis).
+- Tests: hand-computed fixtures for D̃_H and G (even impact → G = 0, one unit carries all → G = (n−1)/n); recomputing from stored records matches; RunRecord schema has no `D_H`/`G` fields; schema drift.
 - Acceptance: `(cd engine && cargo test -p droneos-metrics)`, `pnpm vitest run src/lib/schema/interface01.test.ts`
 
 ### T15.4 — Policy loader for the learned arm
 - Files: `engine/crates/droneos-policy/**`
-- Do: load small MLP or message-passing GNN weights from JSON (layer sizes, activations, float32 weights) with a SHA-256 checksum; inference only; output = waypoint proposal; optional int8 quantisation and a bit-flip fault injector (E5).
-- Tests: known small network → known outputs; checksum mismatch refused; quantised output within tolerance; bit-flip injector deterministic for a seed.
+- Do: load a `PolicyFile` (INTERFACE-01 §5: small MLP or message-passing GNN, float32 weights, SHA-256 checksum, training provenance) produced by the separate swarm training project; inference only; output = waypoint proposal; optional int8 quantisation and a bit-flip fault injector (E5).
+- Tests: known small network → known outputs; checksum mismatch refused; provenance listing a held-out schedule refused; quantised output within tolerance; bit-flip injector deterministic for a seed.
 - Acceptance: `(cd engine && cargo test -p droneos-policy)`
 
 ## Wave gate
 - Commands: common gate core (PLAN-13) `&& (cd engine && cargo run --release -p droneos-harness -- sweep --ci)`
-- Review focus: zero breaches is a hard gate; metrics match INTERFACE-01 text exactly; policy outputs are proposals only (validator + guard always applied).
+- Review focus: zero breaches is a hard gate; metrics match INTERFACE-01 text exactly and are recomputable from records; policy outputs are proposals only (validator + guard always applied).

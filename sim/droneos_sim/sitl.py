@@ -17,7 +17,7 @@ from typing import Any
 
 from . import contract, fly, frames, oracle
 
-PX4_IMAGE = "px4io/px4-sitl-gazebo:v1.18.0-rc1"
+PX4_IMAGE = "px4io/px4-sitl-gazebo:v1.18.0"
 GF_ACTION = 2  # PX4 geofence_params.yaml: 2 = Return
 RTL_MARGIN_M = 5
 STEP_TIMEOUT_S = 30

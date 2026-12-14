@@ -1,6 +1,6 @@
 # HUMAN-07 — Workstation: Rust, maturin, CUDA, Docker (RTX 3080)
 
-Needed for: full Tier A sweeps, E4 learned-arm training (if a trainer is chosen, PLAN-10 §9 Q5), ODM meshing (WAVE-13). CI never needs this.
+Needed for: full Tier A sweeps, E4 learned-arm training (in the separate swarm training project, PLAN-10 D25), ODM meshing (WAVE-13). CI never needs this.
 
 ## Steps
 

@@ -27,7 +27,8 @@ graph LR
   W9 --> W14[14 Tier A + onboard] --> W15[15 harness + swarm] --> W16[16 swarm research API] --> W17[17 Tier B SITL] --> W18[18 research UI]
   H4[HUMAN-04 Docker] -.-> W17
   H8[HUMAN-08 Google key, optional] -.-> W12
-  H7[HUMAN-07 workstation GPU] -.-> E4[E4 training, trainer open]
+  H7[HUMAN-07 workstation GPU] -.-> E4[E4 training, swarm training project]
+  E4 -.PolicyFile.-> W16
 ```
 
 The loop runs waves in number order, so WAVE-14 runs after WAVE-13 even though it only needs WAVE-09. To build autonomy first, run `{from:14, to:18}` after WAVE-09 and come back with `{from:10, to:13}` (WAVE-18 only needs the 3D view from WAVE-12 for its swarm 3D task; skip T18.2's 3D part if run early); the dependencies above allow it.

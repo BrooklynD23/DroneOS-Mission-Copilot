@@ -11,7 +11,7 @@ A hosted web MVP where an operator types an inspection request ("Inspect the nor
 | Map | leaflet 1.9.4 (direct, no react-leaflet), @geoman-io/leaflet-geoman-free 2.20.2 |
 | Logic | zod 4.6.7, @turf/* 7.4.0, @anthropic-ai/sdk 0.134.0 |
 | Test/lint | vitest 5.0.4 (+coverage-v8, vite 8.3.4), @playwright/test 1.64.1, @biomejs/biome 2.5.15, tsx 4.23.15 |
-| Sim | shapely 2.2.0, jsonschema 4.26.0, mavsdk-grpc 4.0.5, pytest 9.1.1, pytest-cov 7.1.0, ruff 0.17.0, PX4 image `px4io/px4-sitl-gazebo:v1.18.0-rc1` |
+| Sim | shapely 2.2.0, jsonschema 4.26.0, mavsdk-grpc 4.0.5, pytest 9.1.1, pytest-cov 7.1.0, ruff 0.17.0, PX4 image `px4io/px4-sitl-gazebo:v1.18.0` |
 | Models | `claude-sonnet-5-5` (plan/repair), `claude-haiku-5-5` (report captions) |
 | Host | Vercel Hobby (non-commercial) |
 

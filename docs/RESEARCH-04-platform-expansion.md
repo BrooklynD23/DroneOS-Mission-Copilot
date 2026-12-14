@@ -48,7 +48,7 @@ Google Photorealistic 3D Tiles ([policies](https://developers.google.com/maps/do
 
 | Item | Finding | Link |
 |---|---|---|
-| PX4 | **v1.18.0** stable (2026-11-24); repo pins `v1.18.0-rc1` | [releases](https://github.com/PX4/PX4-Autopilot/releases) — confirm a `px4io/px4-sitl-gazebo:v1.18.0` tag before bumping |
+| PX4 | **v1.18.0** stable (2026-11-24); repo now pins it (was `v1.18.0-rc1`) | [releases](https://github.com/PX4/PX4-Autopilot/releases); Docker Hub tag `px4io/px4-sitl-gazebo:v1.18.0` confirmed 2026-12-14 (also `-amd64`, `-arm64`) |
 | Failure injection | `SYS_FAILURE_EN`; `failure <component> <type> [-i n]`; gyro/accel off/stuck/wrong/garbage/drift; gps off/stuck/wrong; battery off/wrong; motor off/wrong (needs `CA_FAILURE_MODE`); esc off/wrong; mag, baro off/stuck | [docs](https://docs.px4.io/main/en/debug/failure_injection.html) |
 | Lost link | `NAV_DLL_ACT` (Disabled, Hold, Return, Land, Disarm, Terminate), `COM_DL_LOSS_T`; defaults UNVERIFIED for v1.18 | [safety](https://docs.px4.io/main/en/config/safety.html) |
 | Position / GNSS loss | `COM_POS_FS_ACT`, `COM_GNSSLOSS_ACT` (default warning only) | same |

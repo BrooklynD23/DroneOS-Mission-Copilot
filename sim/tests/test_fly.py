@@ -116,7 +116,7 @@ def test_write_replay_passes_oracle(tmp_path):
         "frame_ext": "jpg",
         "frame_count": 0,
         "duration_s": 2.0,
-        "px4_image": "px4io/px4-sitl-gazebo:v1.18.0-rc1",
+        "px4_image": "px4io/px4-sitl-gazebo:v1.18.0",
         "gf_action": 2,
     }
     out = tmp_path / "out"

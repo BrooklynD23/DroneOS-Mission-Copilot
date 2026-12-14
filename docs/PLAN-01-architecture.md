@@ -200,7 +200,7 @@ Versions checked 2026-10-14 on the npm registry / PyPI; links from RESEARCH-01/0
 | jsonschema | 4.26.0 | [docs](https://python-jsonschema.readthedocs.io/) | Validate against exported schemas |
 | mavsdk-grpc | 4.0.5 | [PyPI](https://pypi.org/project/mavsdk-grpc/) | API used by the repo examples (`import mavsdk_grpc`); `mavsdk` 4.x is a new native API ([migration](https://mavsdk.mavlink.io/main/en/python/migration.html)) |
 | pytest / pytest-cov / ruff | 9.1.1 / 7.1.0 / 0.17.0 | [pytest](https://docs.pytest.org/), [ruff](https://docs.astral.sh/ruff/) | Tests, coverage, lint+format |
-| PX4 SITL image | `px4io/px4-sitl-gazebo:v1.18.0-rc1` | [Docker Hub](https://hub.docker.com/r/px4io/px4-sitl-gazebo/tags) | No `v1.17.0` tag exists; rc1 is the newest fixed tag (≈680 MB compressed); `latest` moves |
+| PX4 SITL image | `px4io/px4-sitl-gazebo:v1.18.0` | [Docker Hub](https://hub.docker.com/r/px4io/px4-sitl-gazebo/tags) | Stable tag published 2026-11-24 (checked 2026-12-14); was `v1.18.0-rc1` until then (owner decision, PLAN-10 D23); `latest` moves |
 | GStreamer | 1.0 | [PX4 video streaming](https://docs.px4.io/main/en/sim_gazebo_gz/#video-streaming) | Frames from UDP 5600 |
 
 Platform expansion additions (Rust engine, MapLibre, three.js, …) are listed in [PLAN-11 §10](PLAN-11-engine-and-contracts.md); each becomes a row here when its wave pins it.
