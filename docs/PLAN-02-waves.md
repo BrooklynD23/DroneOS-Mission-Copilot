@@ -2,6 +2,8 @@
 
 Waves run in order via `.claude/workflows/loop-build.js`. Tasks inside a wave run in parallel (one sonnet agent each), are file-disjoint, and only WAVE-00 edits `package.json` / lockfiles. Every code wave has `Human prerequisites: none`; only WAVE-07 lists HUMAN-02, and its tasks still pass locally without it.
 
+Platform expansion waves WAVE-08…18: see [PLAN-13](PLAN-13-waves.md).
+
 Common gate core (each wave adds its extras): `pnpm lint && pnpm test && pnpm build && uv run --project sim pytest -q sim/tests`.
 
 | Wave | Goal | Parallel tasks (lanes) | Depends on | Gate extras | Est. h |

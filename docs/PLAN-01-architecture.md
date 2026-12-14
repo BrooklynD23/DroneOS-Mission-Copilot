@@ -203,6 +203,8 @@ Versions checked 2026-10-14 on the npm registry / PyPI; links from RESEARCH-01/0
 | PX4 SITL image | `px4io/px4-sitl-gazebo:v1.18.0-rc1` | [Docker Hub](https://hub.docker.com/r/px4io/px4-sitl-gazebo/tags) | No `v1.17.0` tag exists; rc1 is the newest fixed tag (≈680 MB compressed); `latest` moves |
 | GStreamer | 1.0 | [PX4 video streaming](https://docs.px4.io/main/en/sim_gazebo_gz/#video-streaming) | Frames from UDP 5600 |
 
+Platform expansion additions (Rust engine, MapLibre, three.js, …) are listed in [PLAN-11 §10](PLAN-11-engine-and-contracts.md); each becomes a row here when its wave pins it.
+
 Not added (ponytail): Tailwind, react-leaflet, Upstash, DB, auth, state library, jsdom/testing-library (components are thin; logic tested in `src/lib`, UI by Playwright), pydantic.
 
 ## 8. Security

@@ -29,6 +29,7 @@ public/replays/     <scenario>/{manifest,mission,telemetry.jsonl,report,frames/}
 scripts/            export-schema.ts, synth-replays.ts
 e2e/                Playwright
 sim/                Python: droneos_sim/{contract,geo,oracle,fly,frames,sitl}.py, tests/, compose.yaml
+engine/             Rust: droneos-engine (pure core) + -wasm + -py bindings; fixtures/ (PLAN-11)
 docs/               PLAN, WAVE, HUMAN, RESEARCH, STATUS
 ```
 
@@ -46,6 +47,7 @@ docs/               PLAN, WAVE, HUMAN, RESEARCH, STATUS
 | Regenerate replays | `pnpm replays:synth`; rebuild a report: `pnpm replays:synth --report <dir> <scenario>` |
 | Python tests/lint | `uv run --project sim pytest -q sim/tests`, `uv run --project sim ruff check sim`, `uv run --project sim ruff format --check sim` |
 | Oracle | `uv run --project sim python -m droneos_sim.oracle public/replays/<id> src/data/scenarios/<id>.json` |
+| Engine (Rust) | `cd engine && cargo test`; WASM/Python smoke: `pnpm exec tsx engine/spike/smoke.ts` ([engine/README](engine/README.md)) |
 | SITL (local only) | `docker compose -f sim/compose.yaml up`; then `uv run --project sim python -m droneos_sim.sitl --scenario … --mission … --out …` ([HUMAN-05](docs/HUMAN-05-record-sitl-replays.md)) |
 
 ## Conventions
@@ -83,6 +85,8 @@ Run: ask Claude Code "run the loop-build workflow", or `Workflow({name:'loop-bui
 | Scope, demo script, metrics, risks, hours | [PLAN-00](docs/PLAN-00-overview.md) |
 | Components, contracts, tree, stack, provider, security | [PLAN-01](docs/PLAN-01-architecture.md) |
 | Wave map | [PLAN-02](docs/PLAN-02-waves.md), [STATUS](docs/STATUS.md) |
-| Task details | `docs/WAVE-00…07-*.md` |
-| Human-only setup | `docs/HUMAN-01…06-*.md` |
-| Version/link evidence | [RESEARCH-01](docs/RESEARCH-01-web-stack-hosting.md), [RESEARCH-02](docs/RESEARCH-02-sim-stack.md), [RESEARCH-03](docs/RESEARCH-03-repo-answers-deepwiki.md) |
+| Task details | `docs/WAVE-00…18-*.md` |
+| Human-only setup | `docs/HUMAN-01…08-*.md` |
+| Version/link evidence | [RESEARCH-01](docs/RESEARCH-01-web-stack-hosting.md), [RESEARCH-02](docs/RESEARCH-02-sim-stack.md), [RESEARCH-03](docs/RESEARCH-03-repo-answers-deepwiki.md), [RESEARCH-04](docs/RESEARCH-04-platform-expansion.md) |
+| Platform expansion (all mission types, flatten-to-3D, onboard autonomy, swarm) | [PLAN-10](docs/PLAN-10-platform-expansion.md), [PLAN-11](docs/PLAN-11-engine-and-contracts.md), [PLAN-12](docs/PLAN-12-autonomy-sim-swarm.md), [PLAN-13](docs/PLAN-13-waves.md) |
+| NeuroGenesis shared contract | [INTERFACE-01](docs/INTERFACE-01-neurogenesis.md) |
