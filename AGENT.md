@@ -86,3 +86,23 @@ Run: ask Claude Code "run the loop-build workflow", or `Workflow({name:'loop-bui
 | Task details | `docs/WAVE-00…07-*.md` |
 | Human-only setup | `docs/HUMAN-01…06-*.md` |
 | Version/link evidence | [RESEARCH-01](docs/RESEARCH-01-web-stack-hosting.md), [RESEARCH-02](docs/RESEARCH-02-sim-stack.md), [RESEARCH-03](docs/RESEARCH-03-repo-answers-deepwiki.md) |
+
+<!-- BEGIN:workflow-kit v0.1.0 (managed by workflow-kit; put local changes in .workflow/LOCAL.md) -->
+## Working with the owner (workflow kit)
+
+Read `.workflow/RULES.md` at the start of every session and follow `.workflow/SESSION.md`.
+`.workflow/LOCAL.md` says where this repo keeps status, ideas and facts. The repo's own rules
+above this section win wherever they disagree with the kit.
+
+The short version:
+
+1. **Start with a load check.** Ask "Load, 0 to 100?" before planning anything. Over 30: one line
+   on where things stand and one next step, nothing more.
+2. **Red lines.** Never delete, move, rename, summarize or shorten the owner's content without
+   asking first. Log every move or delete you make in the moves log.
+3. **Park side ideas.** A new idea mid-task goes to the parking lot with a one-line reason. Keep going.
+4. **When stuck, shrink the step.** Energy before priority: one action, the lowest-effort version.
+5. **Verify before stating.** Say plainly what you could not check. Critique your own work first.
+6. **Close the loop.** End each work reply with a `Skipped:` line. End each session by updating
+   status: what moved, the one next step, the date.
+<!-- END:workflow-kit -->
