@@ -12,16 +12,16 @@ NeuroGenesis rung **R3** ("benign simulated swarm, unit dropout × architecture"
 
 | Thing | Owner | Other side may |
 |---|---|---|
-| Tier A swarm environment (`droneos-sim`), fault schedules, classical baseline (CBBA-lite) | DroneOS | Request features; not edit |
+| Tier A swarm environment (`droneos-sim`, `droneos-swarm`), fault schedules, classical baseline (CBBA-lite) | DroneOS | Request features; not edit |
 | Learned-arm architectures (NCA / GNN / masked controllers), training code | NeuroGenesis | Run them through the DroneOS Python API |
 | Metric definitions D̃_H, G and stop rule K2 | NeuroGenesis | Propose drone-specific variants (§4) |
 | Run records and analysis notebooks | Whoever ran them | Read |
 | 3D scene conventions (three.js) | Shared | Propose via §8 |
 
-## 3. Environment API (Python, via the `droneos_engine` wheel)
+## 3. Environment API (Python, via the `droneos_swarm` wheel, built in WAVE-16)
 
 ```python
-env = droneos_sim.SwarmEnv(scenario: dict, seed: int)        # scenario: §5 SwarmScenario JSON
+env = droneos_swarm.SwarmEnv(scenario: dict, seed: int)      # scenario: §5 SwarmScenario JSON
 obs = env.reset()                                            # dict[drone_id] -> obs vector (float32, fixed length, documented in scenario.obs_spec)
 obs, reward, done, info = env.step(actions)                  # actions: dict[drone_id] -> action vector; proposals only, validator + guard applied inside
 record = env.record()                                        # §5 RunRecord JSON
