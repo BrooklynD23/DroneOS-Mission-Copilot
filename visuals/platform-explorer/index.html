@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DroneOS platform plan</title>
+<meta name="claude:search" content="An interactive architecture explorer for an automated drone mission-planning platform. Drag a slider to lift a flat 2D survey drawing onto terrain and see the route follow the hill or trip the clearance check; browse mission patterns, the system diagram, safety layers, a fault-response ladder, swarm research links and a wave roadmap. Reads like a journal-style program report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#ecebf2);--mute:light-dark(#5b5d66,#a3a5b4);--rule:light-dark(#dcdde3,#2a2c3e);--soft:light-dark(#f2f3f7,#161827);--ultra:light-dark(#1d2bd8,#7d88ff);--ultra2:light-dark(#dfe2fb,#22275a);--ochre:light-dark(#9a6a08,#e0b44c);--ochre2:light-dark(#f7ecd2,#3a3018);--verm:light-dark(#c0341c,#ff8a72);--verm2:light-dark(#f8e0da,#43201a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:500;letter-spacing:-.02em;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px}h3{font-size:20px;margin-bottom:6px}
+p{margin:0 0 12px;max-width:70ch}a{color:var(--ultra)}
+code{font-size:14px;overflow-wrap:anywhere}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.tint{background:var(--soft)}
+.lede{font-size:18px;max-width:66ch;margin-top:14px}
+.note{color:var(--mute);font-size:14px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+.scroll{overflow-x:auto}
+nav .scroll{display:flex;gap:4px;padding:6px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;padding:10px 12px;font-size:14px;text-decoration:none;color:var(--mute);border-radius:6px}
+nav a:hover,nav a:focus-visible{color:var(--ultra);background:var(--ultra2);outline:none}
+.hero{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(16em,1fr);gap:clamp(18px,3vw,40px);margin-top:26px;align-items:start}
+.stage{background:var(--soft);border-radius:10px;padding:10px}
+.stage svg{display:block;width:100%;height:auto}
+.ctl{display:grid;gap:14px}
+.ctl label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.ctl label span{font-weight:400;color:var(--mute)}
+input[type=range]{width:100%;height:44px;accent-color:var(--ultra)}
+.tog{display:flex;gap:6px;flex-wrap:wrap}
+.tog button,.filt button{min-height:44px;padding:8px 14px;border:1.5px solid var(--rule);border-radius:22px;background:var(--bg);color:var(--ink);font:500 15px/1.2 Inter,system-ui,sans-serif;cursor:pointer}
+.tog button[aria-pressed=true],.filt button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--ultra);outline-offset:2px}
+.read{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px solid var(--rule)}
+.read div{padding:10px 8px 6px 0;border-bottom:1px solid var(--rule)}
+.read b{display:block;font:500 26px/1.1 Spectral,serif;font-variant-numeric:tabular-nums}
+.read span{font-size:13px;color:var(--mute)}
+.verdict{padding:12px 14px;border-radius:8px;font-size:15px}
+.verdict.ok{background:var(--ultra2)}.verdict.bad{background:var(--verm2)}
+.verdict b{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(11em,1fr));margin-top:28px;border-top:1px solid var(--rule)}
+.kpi{padding:16px 16px 6px 0;border-bottom:1px solid var(--rule)}
+.kpi b{display:block;font:500 clamp(28px,3.4vw,38px)/1.05 Spectral,serif;white-space:nowrap}
+.kpi span{font-size:14px;color:var(--mute)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);padding:8px 10px;border-bottom:1px solid var(--ink)}
+td{padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td:first-child{white-space:nowrap;font-weight:600;color:var(--ultra)}
+.filt{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.tile{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1.5px solid var(--rule);border-radius:8px;background:var(--bg)}
+.tile b{font:600 15px/1.3 Inter,system-ui,sans-serif}
+.tile code{font-size:13px;color:var(--ultra)}
+.tile .s{font-size:13px;color:var(--mute)}
+.tile .m{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:6px}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:2px 8px;border-radius:4px;white-space:nowrap;background:var(--ultra2);color:var(--ultra)}
+.chip.o{background:var(--ochre2);color:var(--ochre)}.chip.v{background:var(--verm2);color:var(--verm)}
+.chip.d{background:var(--ultra);color:#fff}
+figure{margin:18px 0 0}
+figure svg{display:block;width:100%;height:auto;max-width:100%}
+figcaption{font-size:14px;color:var(--mute);margin-top:8px;max-width:80ch}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:16px}
+.steps div{border-top:4px solid var(--ultra);padding:12px 2px 0}
+.steps div:nth-child(1){border-color:color-mix(in srgb,var(--ultra) 35%,var(--bg))}
+.steps div:nth-child(2){border-color:color-mix(in srgb,var(--ultra) 60%,var(--bg))}
+.steps div:nth-child(3){border-color:color-mix(in srgb,var(--ultra) 80%,var(--bg))}
+.steps b{font:500 22px/1.1 Spectral,serif;display:block}
+.steps p{font-size:14.5px;margin:6px 0 0}
+.layers{display:grid;gap:6px;margin-top:14px}
+.L{display:grid;grid-template-columns:3em minmax(0,13em) minmax(0,1fr);gap:12px;align-items:center;padding:10px 12px;border-radius:6px;background:var(--bg);font-size:15px}
+.L>b{font:500 20px/1 Spectral,serif;color:var(--ultra)}
+.L em{font-style:normal;font-weight:600}
+.L span{color:var(--mute);font-size:14px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px)}
+.faults{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.ladder{display:flex;align-items:flex-end;gap:6px;height:300px;margin-top:10px}
+.rung{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%}
+.rung div{border-radius:4px 4px 0 0;padding:8px;background:color-mix(in srgb,var(--ultra) 22%,var(--bg));color:var(--ink);font-size:13px;line-height:1.25;display:flex;flex-direction:column;gap:3px;transition:background .2s}
+.rung div b{font:500 20px/1 Spectral,serif}
+.rung.on div{background:var(--ultra);color:#fff}
+.rung.end div{background:var(--verm);color:#fff}
+.ground{height:3px;background:var(--ink)}
+.why{margin-top:12px;font-size:15px}
+.tiers{display:grid;gap:12px;margin-top:12px}
+.tier{display:grid;grid-template-columns:minmax(8em,13em) minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.tier .t{display:grid;gap:4px}
+.bar{height:12px;border-radius:6px;background:var(--rule);position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--ultra);border-radius:6px}
+.bar.f i{background:var(--ochre)}
+.gantt{display:grid;gap:8px;margin-top:14px}
+.g{display:grid;grid-template-columns:minmax(9em,17em) minmax(0,1fr) 4em;gap:12px;align-items:center;font-size:14px}
+.g .t{position:relative;height:22px;background:var(--bg);border-radius:3px}
+.g .t i{position:absolute;top:0;bottom:0;border-radius:3px;background:var(--ultra)}
+.g .t i.h{background:var(--ochre)}
+.g .v{text-align:right;font-variant-numeric:tabular-nums}
+.g small{display:block;color:var(--mute);font-size:13px}
+.list{margin:0;padding:0;list-style:none}
+.list li{padding:12px 0;border-bottom:1px solid var(--rule)}
+.list li b{display:block}
+.copyrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.copyrow button{min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid var(--ultra);background:var(--bg);color:var(--ultra);font:600 14px Inter,system-ui,sans-serif;cursor:pointer}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}.two{grid-template-columns:minmax(0,1fr)}.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute);font-weight:400}.stack td:empty{display:none}
+.L{grid-template-columns:2.4em minmax(0,1fr)}.L span{grid-column:2}
+.ladder{flex-direction:column-reverse;height:auto;align-items:stretch}.rung div{border-radius:4px}.ground{display:none}
+.tier{grid-template-columns:minmax(0,1fr)}.g{grid-template-columns:minmax(0,1fr) 3.5em}.g .t{grid-column:1 / -1;grid-row:2}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>Draw in 2D, lift onto the world, prove it safe, fly it in simulation</h1>
+<p class="lede">DroneOS grows from one inspection demo into a planner for every drone job. The operator draws on a map, Claude fills a typed mission spec, and one Rust engine turns it into waypoints, lifts them onto terrain and buildings, and checks them. Then a simulated drone flies the route, coping with faults inside an envelope the operator approved. The swarm work is the drone rung of the NeuroGenesis Damage Ladder.</p>
+
+<div class="hero">
+  <div class="stage"><svg id="lift" viewBox="0 0 900 530" role="img" aria-label="A survey route over a hill, morphing between a flat map view and a 3D view"></svg></div>
+  <div class="ctl">
+    <label for="t">Flatten ↔ lift <span>Drag from the 2D map the operator draws to the 2.5D route the engine flies</span><input id="t" type="range" min="0" max="1" step="0.01" value="0.9"></label>
+    <label for="gsd">Ground resolution <span id="gsdv">2.5 cm per pixel</span><input id="gsd" type="range" min="1.5" max="3.5" step="0.1" value="2.5"></label>
+    <div><div style="font-size:14px;font-weight:600;margin-bottom:6px">Altitude mode</div>
+    <div class="tog" role="group" aria-label="Altitude mode"><button type="button" id="follow" aria-pressed="true">Terrain-follow</button><button type="button" id="fixed" aria-pressed="false">Fixed height</button></div></div>
+    <div class="read">
+      <div><b id="ragl">91 m</b><span>height above ground</span></div>
+      <div><b id="rpass">15</b><span>passes</span></div>
+      <div><b id="rmin">91 m</b><span>lowest clearance</span></div>
+      <div><b id="rwp">0</b><span>waypoints</span></div>
+    </div>
+    <div class="verdict ok" id="verdict"><b>✓ Validator: clean</b>Every sampled point stays within the 80% clearance band.</div>
+    <p class="note">Same maths as the engine spike: 1-inch 20 MP camera, 65% side overlap, 25 m terrain samples. Terrain here is a synthetic 60 m hill.</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><b>20</b><span>design decisions taken in the interview</span></div>
+  <div class="kpi"><b>19</b><span>mission patterns, plus 2 modifiers</span></div>
+  <div class="kpi"><b>100/100</b><span>Rust validator matches TypeScript, native, WASM and Python</span></div>
+  <div class="kpi"><b>79 KB</b><span>engine WASM, gzipped</span></div>
+  <div class="kpi"><b>11 waves</b><span>WAVE-08 to 18, about 302 hours [estimate]</span></div>
+  <div class="kpi"><b>0</b><span>envelope breaches allowed in any simulated run</span></div>
+</div>
+</div>
+</header>
+
+<nav aria-label="Sections"><div class="scroll">
+<a href="#decisions">Decisions</a><a href="#patterns">Patterns</a><a href="#architecture">Architecture</a><a href="#lift3d">Flatten to 3D</a><a href="#safety">Safety</a><a href="#autonomy">Autonomy</a><a href="#neuro">NeuroGenesis</a><a href="#waves">Waves</a><a href="#spike">Spike</a><a href="#open">Open questions</a>
+</div></nav>
+
+<section class="band" id="decisions">
+<div class="wrap">
+<h2>Twenty decisions fix the shape</h2>
+<p>From the design interview on 14 December 2026. Two of them (D9 engine, D15 viewer) were your questions back to me; the recommendation is recorded with its reason.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>#</th><th>Question</th><th>Decision</th></tr></thead><tbody id="dec"></tbody></table></div>
+</div>
+</section>
+
+<section class="band tint" id="patterns">
+<div class="wrap">
+<h2>Every job is a typed pattern, compiled by the engine</h2>
+<p>Claude chooses a pattern and its parameters; it never writes coordinates for a pattern route. Raw waypoints remain for odd requests, with a <b>RAW WAYPOINTS</b> badge. Each card names the commercial tools that inspired it.</p>
+<div class="filt" id="pf" role="group" aria-label="Filter patterns by group"></div>
+<div class="tiles" id="pt"></div>
+<p class="note" style="margin-top:12px">Stages: S0 flat, S1 on terrain, S2 with extruded buildings, S3 on a 3D mesh. Some DJI product names are unverified (RESEARCH-04 §E).</p>
+</div>
+</section>
+
+<section class="band" id="architecture">
+<div class="wrap">
+<h2>One Rust engine, compiled four ways</h2>
+<p>The same <code>droneos-engine</code> crate runs in the browser, on Vercel, in Python on the RTX 3080 workstation and as the simulated drone's companion process. The Python oracle stays a separate implementation, as an independent second check.</p>
+<figure>
+<svg viewBox="0 0 980 416" role="img" aria-label="Browser, Vercel and workstation each run the same Rust engine; the server is authoritative, the workstation produces site packs and replays, and approved routes export to files">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+<g fill="none" stroke="currentColor" stroke-width="1.4" font-family="Inter,system-ui,sans-serif" font-size="13">
+<rect x="10" y="20" width="280" height="250" rx="10" opacity=".5"/>
+<rect x="350" y="20" width="270" height="250" rx="10" opacity=".5"/>
+<rect x="680" y="20" width="290" height="330" rx="10" opacity=".5"/>
+</g>
+<g font-family="Inter,system-ui,sans-serif" font-size="13" fill="currentColor">
+<text x="26" y="46" font-weight="600" font-size="14">Browser</text>
+<text x="366" y="46" font-weight="600" font-size="14">Vercel (authoritative)</text>
+<text x="696" y="46" font-weight="600" font-size="14">Workstation · RTX 3080</text>
+</g>
+<g font-family="Inter,system-ui,sans-serif" font-size="13" fill="currentColor" id="archboxes"></g>
+<rect x="10" y="360" width="400" height="46" rx="8" fill="var(--ochre2)" stroke="var(--ochre)"/>
+<text x="24" y="380" font-family="Inter,system-ui,sans-serif" font-size="13" font-weight="600" fill="currentColor">Export .plan / DJI KMZ</text>
+<text x="24" y="397" font-family="Inter,system-ui,sans-serif" font-size="12" fill="currentColor">labelled not validated for flight · hash of approved mission</text>
+<g stroke="currentColor" stroke-width="1.4" fill="none" marker-end="url(#ar)">
+<path d="M290 110 H350"/><path d="M350 150 H290"/>
+<path d="M680 310 H200 V274"/>
+<path d="M100 270 V356"/>
+</g>
+<g font-family="Inter,system-ui,sans-serif" font-size="12" fill="currentColor">
+<text x="296" y="102">request</text><text x="296" y="166">spec + route</text>
+<text x="330" y="302">site packs · replays + fault timelines</text>
+<text x="108" y="318">approve</text>
+</g>
+</svg>
+<figcaption>Filled boxes run the engine. The server recompiles and revalidates everything the browser sends. Nothing is uploaded to an aircraft: exports carry “Simulation-validated only. Not validated for flight.” and a hash of the approved mission.</figcaption>
+</figure>
+<div class="two" style="margin-top:22px">
+<div><h3>Why Rust over C++</h3><p>Rust reaches all four places with less build setup: wasm-bindgen for the web, a single abi3 Python wheel via PyO3, and memory safety for the onboard guard. C++ is stronger in mesh and robotics libraries (CGAL, Open3D, PCL). The plan uses those from Python, offline, and keeps them out of the engine.</p></div>
+<div><h3>Viewer: MapLibre + three.js</h3><p>Editing happens in MapLibre GL (2D/2.5D, terrain and extruded buildings). The 3D view is three.js WebGPU with a WebGL 2 fallback, plus NASA-AMMOS 3D Tiles, the same stack as the NeuroGenesis 3D previews. Google photorealistic tiles are for display only: their terms forbid caching and deriving geometry from them.</p></div>
+</div>
+</div>
+</section>
+
+<section class="band tint" id="lift3d">
+<div class="wrap">
+<h2>Flatten to 3D happens in four stages, each one usable</h2>
+<p>The operator always edits in 2D. Each stage adds a world model and a new check; the 3D view shows the lifted result.</p>
+<div class="steps" id="stages"></div>
+</div>
+</section>
+
+<section class="band" id="safety">
+<div class="wrap">
+<h2>Six safety layers; the LLM sits outside all of them</h2>
+<div class="layers" id="layers"></div>
+</div>
+</section>
+
+<section class="band tint" id="autonomy">
+<div class="wrap">
+<h2>When something breaks, the drone climbs a pre-approved ladder</h2>
+<p>The operator approves the route together with its contingency envelope: fence, height band, battery floor, the longest time allowed without a link, the largest position uncertainty, and landing sites. The onboard runtime may only choose actions that the envelope allows. A small, separate Rust guard can always force a return home or a landing. There is no LLM onboard. Pick a fault:</p>
+<div class="faults filt" id="fl" role="group" aria-label="Choose a fault"></div>
+<div class="ladder" id="ladder" aria-live="polite"></div>
+<div class="ground"></div>
+<div class="why" id="why"></div>
+<div class="two" style="margin-top:28px">
+<div><h3>Three simulation tiers</h3><div class="tiers" id="tiers"></div></div>
+<div><h3>Navigating without GPS</h3><ul class="list">
+<li><b>Visual-inertial odometry</b>Camera + IMU. Drifts slowly. OpenVINS (GPL-3.0) runs only as a separate process.</li>
+<li><b>Terrain matching</b>Compares altimeter readings with the terrain map we already hold for planning. Reports when the ground is too flat to match.</li>
+<li><b>Swarm cooperative navigation</b>Drones with good GPS act as anchors; ranges between drones bound the others' drift.</li></ul></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="neuro">
+<div class="wrap">
+<h2>The swarm work is rung R3 of the NeuroGenesis Damage Ladder</h2>
+<p>Both projects use one method: train under local failure, test on failures never seen, damage against matched nulls, and publish the negative if there's no benefit. DroneOS provides the environment, the fault schedules and the classical baseline. NeuroGenesis provides the learned architectures. The shared contract is <code>docs/INTERFACE-01-neurogenesis.md</code>, version 0.1.0-draft; its metric definitions are provisional until NeuroGenesis accepts them.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>NeuroGenesis</th><th>DroneOS counterpart</th><th>Link</th></tr></thead><tbody id="ng"></tbody></table></div>
+<h3 style="margin-top:28px">Preregistered experiments</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Id</th><th>Question</th><th>Baseline</th><th>Stop rule</th></tr></thead><tbody id="ex"></tbody></table></div>
+</div>
+</section>
+
+<section class="band tint" id="waves">
+<div class="wrap">
+<h2>Eleven waves, two tracks that can run in either order</h2>
+<p>loop-build runs them in number order. Start it with <code>{from: 8}</code>, because WAVE-07 is waiting on your Vercel deploy. The autonomy track (14–18) only needs WAVE-09, so it can run before the 3D track.</p>
+<div class="gantt" id="gantt"></div>
+<p class="note" style="margin-top:10px">Ochre = needs a human step first (HUMAN-04 Docker for PX4). Hours are planning estimates.</p>
+</div>
+</section>
+
+<section class="band" id="spike">
+<div class="wrap">
+<h2>The engine spike already works in all three runtimes</h2>
+<div class="kpis" style="margin-top:8px" id="sk"></div>
+<p style="margin-top:16px">The spike also showed why 2.5D matters. A fixed-height survey over a 60 m hill passes the flat 2D validator, and the terrain-clearance check catches it. The hero above uses the same maths. One suspicion turned out wrong: turf's concave-fence check is correct, so the existing TypeScript validator needed no fix.</p>
+<div class="copyrow"><code id="cmd">cd engine &amp;&amp; cargo test &amp;&amp; cd .. &amp;&amp; pnpm exec tsx engine/spike/smoke.ts</code><button type="button" id="copy">Copy</button><span class="note" id="copied" aria-live="polite"></span></div>
+</div>
+</section>
+
+<section class="band tint" id="open">
+<div class="wrap">
+<h2>Four answers needed from you</h2>
+<ul class="list">
+<li><b>Metric definitions</b>Confirm the NeuroGenesis definitions of D̃_H and Gini G before WAVE-15. INTERFACE-01 holds provisional drone versions.</li>
+<li><b>First real site</b>Pick a real site for the first terrain and buildings pack, or stay with synthetic worlds until WAVE-10.</li>
+<li><b>PX4 pin</b>PX4 v1.18.0 is now stable; the repo pins v1.18.0-rc1. Bump once the SITL image tag is confirmed.</li>
+<li><b>Photoreal display</b>Add a Google Map Tiles key (HUMAN-08), or keep display to open data only.</li>
+</ul>
+<footer style="margin-top:24px">Source: branch <code>claude/keen-hypatia-536dyp</code> of DroneOS-Mission-Copilot · <code>docs/PLAN-10…13</code>, <code>INTERFACE-01</code>, <code>RESEARCH-04</code>, <code>WAVE-08…18</code>, <code>engine/</code>. Spike numbers measured 2026-12-14.</footer>
+</div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- hero: flatten <-> lift ---------- */
+const H=(x,y)=>400+60*Math.exp(-(((x-520)**2)+((y-470)**2))/(2*190**2))+9*Math.sin(x/140)*Math.cos(y/180);
+const HOME=[60,560];
+const AREA=[[150,160],[860,140],[880,840],[170,860]];
+let follow=true;
+const st={t:.9,gsd:2.5};
+function scanX(y){const xs=[];for(let i=0;i<AREA.length;i++){const a=AREA[i],b=AREA[(i+1)%AREA.length];if((a[1]<=y&&y<b[1])||(b[1]<=y&&y<a[1]))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]));}return xs.sort((p,q)=>p-q);}
+function route(){
+  const agl=st.gsd/100*8.8*5472/13.2, sp=1.5*agl*(1-.65);
+  const ys=AREA.map(p=>p[1]),y0=Math.min(...ys),y1=Math.max(...ys),n=Math.max(1,Math.ceil((y1-y0)/sp)),first=y0+((y1-y0)-(n-1)*sp)/2;
+  const pts=[],homeZ=H(...HOME);
+  for(let k=0;k<n;k++){const y=first+k*sp,xs=scanX(y);if(xs.length<2)continue;let a=xs[0],b=xs[xs.length-1];if(k%2)[a,b]=[b,a];
+    const L=Math.abs(b-a),m=follow?Math.max(1,Math.ceil(L/25)):1;
+    for(let i=0;i<=m;i++){const x=a+(b-a)*i/m;pts.push([x,y,follow?H(x,y)+agl:homeZ+agl]);}}
+  let minC=1e9,bad=[];
+  for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i],d=Math.hypot(q[0]-p[0],q[1]-p[1]),s=Math.max(1,Math.ceil(d/10));let segBad=false;
+    for(let j=0;j<=s;j++){const f=j/s,x=p[0]+(q[0]-p[0])*f,y=p[1]+(q[1]-p[1])*f,z=p[2]+(q[2]-p[2])*f,c=z-H(x,y);minC=Math.min(minC,c);if(c<.8*agl)segBad=true;}
+    if(segBad)bad.push(i);}
+  return {agl,n,pts,minC,bad};
+}
+function proj(x,y,z,t){
+  const px=120+x*.42, py=520-y*.42;
+  const ix=450+(x-y)*.42, iy=85+(x+y)*.2-(z-400)*1.05;
+  return [px+(ix-px)*t, py+(iy-py)*t];
+}
+function draw(){
+  const t=st.t,r=route(),svg=$('lift');let s='';
+  const P=(x,y,z)=>proj(x,y,z,t).map(v=>v.toFixed(1)).join(' ');
+  for(let g=0;g<=1000;g+=50){let a='',b='';for(let u=0;u<=1000;u+=25){a+=(u?'L':'M')+P(u,g,400+(H(u,g)-400)*t);b+=(u?'L':'M')+P(g,u,400+(H(g,u)-400)*t);}
+    s+=`<path d="${a}" fill="none" stroke="currentColor" stroke-opacity=".16"/><path d="${b}" fill="none" stroke="currentColor" stroke-opacity=".16"/>`;}
+  const ground=(x,y)=>400+(H(x,y)-400)*t;
+  s+=`<path d="M${AREA.map(p=>P(p[0],p[1],ground(p[0],p[1]))).join('L')}Z" fill="var(--ultra)" fill-opacity=".12" stroke="var(--ultra)" stroke-dasharray="6 5"/>`;
+  if(t>.05)r.pts.forEach((p,i)=>{if(i%3)return;const g=proj(p[0],p[1],ground(p[0],p[1]),t),a=proj(p[0],p[1],400+(p[2]-400)*t,t);s+=`<line x1="${g[0].toFixed(1)}" y1="${g[1].toFixed(1)}" x2="${a[0].toFixed(1)}" y2="${a[1].toFixed(1)}" stroke="var(--ochre)" stroke-opacity=".45"/>`;});
+  const air=p=>P(p[0],p[1],400+(p[2]-400)*t);
+  s+=`<path d="M${P(HOME[0],HOME[1],ground(...HOME))}L${r.pts.map(air).join('L')}" fill="none" stroke="var(--ultra)" stroke-width="2.2" stroke-linejoin="round"/>`;
+  const badSet=new Set(r.bad);
+  r.bad.forEach(i=>{s+=`<path d="M${air(r.pts[i-1])}L${air(r.pts[i])}" stroke="var(--verm)" stroke-width="4" stroke-dasharray="7 4" fill="none"/>`;});
+  const h=proj(HOME[0],HOME[1],ground(...HOME),t);
+  s+=`<circle cx="${h[0].toFixed(1)}" cy="${h[1].toFixed(1)}" r="7" fill="var(--ink)"/><text x="${(h[0]+12).toFixed(1)}" y="${(h[1]+5).toFixed(1)}" font-size="14" fill="currentColor" font-family="Inter,sans-serif">Home</text>`;
+  const top=proj(520,470,H(520,470),t);
+  s+=`<text x="${(top[0]+40).toFixed(1)}" y="${(top[1]+70*t+16).toFixed(1)}" font-size="14" fill="currentColor" font-family="Inter,sans-serif" opacity=".75">Hill, +60 m</text>`;
+  if(r.bad.length){const m=air(r.pts[r.bad[Math.floor(r.bad.length/2)]]).split(' ').map(Number);s+=`<text x="${(m[0]+8).toFixed(1)}" y="${(m[1]-12).toFixed(1)}" font-size="14" font-weight="600" fill="var(--verm)" font-family="Inter,sans-serif">✗ too close to ground</text>`;}
+  s+=`<text x="16" y="30" font-size="15" font-weight="600" fill="currentColor" font-family="Inter,sans-serif">${t<.15?'2D drawing (what the operator edits)':t>.8?'2.5D route (what the engine flies)':'lifting onto terrain…'}</text>`;
+  svg.innerHTML=s;
+  $('ragl').textContent=Math.round(r.agl)+' m';$('rpass').textContent=r.n;$('rmin').textContent=Math.round(r.minC)+' m';$('rwp').textContent=r.pts.length;
+  const v=$('verdict');
+  if(r.bad.length){v.className='verdict bad';v.innerHTML=`<b>✗ Validator: ${r.bad.length} legs fail terrain clearance</b>A fixed height that is safe at home comes within ${Math.round(r.minC)} m of the hilltop. A flat 2D validator would pass this route.`;}
+  else{v.className='verdict ok';v.innerHTML='<b>✓ Validator: clean</b>Every sampled point stays within the 80% clearance band.';}
+}
+$('t').addEventListener('input',e=>{st.t=+e.target.value;draw();});
+$('gsd').addEventListener('input',e=>{st.gsd=+e.target.value;$('gsdv').textContent=st.gsd.toFixed(1)+' cm per pixel';draw();});
+const setMode=f=>{follow=f;$('follow').setAttribute('aria-pressed',f);$('fixed').setAttribute('aria-pressed',!f);draw();};
+$('follow').addEventListener('click',()=>setMode(true));$('fixed').addEventListener('click',()=>setMode(false));
+draw();
+
+/* ---------- decisions ---------- */
+const D=[["D1","Link to NeuroGenesis","All four: swarm recovery, shared 3D viewer, edge AI onboard, research method"],
+["D2","Mission types","All, plus more from DJI, QGroundControl, UgCS, Pix4D, Site Scan"],
+["D3","Flatten to 3D","Staged: 2.5D first (terrain, buildings), full 3D mesh later"],
+["D4","Where output goes","Simulation + export files (QGC .plan, DJI KMZ), labelled not validated for flight"],
+["D5","Audience","Research platform first, public demo second; no accounts"],
+["D6","LLM output","Typed MissionSpec preferred; raw waypoints allowed for odd requests"],
+["D7","Compute","Hybrid: light in the app, heavy on the RTX 3080 workstation"],
+["D8","First slice","No deadline; all tracks in dependency order"],
+["D9","Engine language","Rust → WASM + PyO3 (recommended after you asked)"],
+["D10","Validator home","Rust validator + independent Python oracle"],
+["D11","3D data","Open data for planning; Google/Cesium tiles for display only"],
+["D12","Working with NeuroGenesis","Shared interface doc in both repos"],
+["D13","Swarm replanning","Classical baseline + learned arm"],
+["D14","Edge AI","Onboard replanning through lost link, bad GPS, broken parts, noise"],
+["D15","3D viewer","MapLibre GL editor + three.js WebGPU + 3D Tiles (recommended after you asked)"],
+["D16","This phase delivers","PLAN + WAVE docs, this page, engine spike code"],
+["D17","Failure simulation","Three tiers: fast Rust sim, PX4 SITL + Gazebo, replays"],
+["D18","Autonomy on lost link","Pre-approved envelope enforced by an onboard guard; no LLM onboard"],
+["D19","GPS-denied fallbacks","Visual-inertial odometry + terrain matching + swarm cooperative nav"],
+["D20","Fault groups","Comms, GNSS (incl. spoofing detection), actuator/airframe, sensors and power"]];
+$('dec').innerHTML=D.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+
+/* ---------- patterns ---------- */
+const PT=[["Mapping","area_survey","Grid at a set ground resolution and overlap, terrain-following","DJI Area, QGC Survey, UgCS Area scan, Pix4D Grid","S1","08–09",1],
+["Mapping","double_grid","Two perpendicular grids for better 3D surfaces","Pix4D Double Grid, Site Scan Crosshatch","S1","09"],
+["Mapping","oblique","Nadir pass plus four tilted passes","DJI Oblique, Terra Oblique","S1","09"],
+["Mapping","split_by_battery","Cuts long routes into flights that fit the battery","DJI flight blocks, QGC resume","S0","09"],
+["Structure","orbit","Circles around a point, camera on the centre","Pix4D Circular, Litchi POI","S1","09"],
+["Structure","structure_scan","Stacked orbits around a building footprint","QGC Structure Scan","S2","13"],
+["Structure","facade_scan","Vertical lawnmower in front of one wall","UgCS Vertical scan, Site Scan Vertical Scan","S2","13"],
+["Structure","perimeter","Offset loop around a boundary, camera inward","Site Scan Perimeter","S1","09"],
+["Structure","panorama","One point, gimbal sweep","Site Scan Panorama","S0","09"],
+["Structure","viewpoint_3d","Close-range viewpoints on a mesh for full coverage","DJI Terra Detailed Inspection","S3","13"],
+["Structure","poi_inspection","Visit POIs at a standoff (the MVP demo, generalised)","DJI Waypoint + POI, Auterion","S1","11"],
+["Linear","corridor_scan","Buffered strips along a line","QGC Corridor Scan, DJI Linear, UgCS Corridor","S1","09"],
+["Linear","line_follow","Tower-to-tower or pipe following at an offset","DJI Terra power-line inspection","S2","09, 13"],
+["Search & rescue","expanding_square","Square spiral out from a datum","IAMSAR","S1","09"],
+["Search & rescue","sector_search","Pie-slice legs through a datum","IAMSAR","S1","09"],
+["Search & rescue","parallel_track","Even tracks across a search area","IAMSAR","S1","09"],
+["Search & rescue","creeping_line","Tracks along the area's long axis","IAMSAR","S1","09"],
+["Agriculture","spray_swath","Field coverage at swath width with headland turns","Agricultural spray planners","S1","09"],
+["Security","patrol_loop","Repeating route with dwell points","Enterprise patrol modes","S1","09"],
+["Any","waypoints","Raw waypoints: LLM fallback or hand-drawn","DJI Waypoint, Litchi, QGC","S0–S1","11"],
+["Swarm","partition","Splits any coverage pattern across N drones; replans on dropout","Research (E4)","S1","15"]];
+const groups=["All",...new Set(PT.map(p=>p[0]))];let cur="All";
+const renderPT=()=>{$('pf').innerHTML=groups.map(g=>`<button type="button" data-g="${esc(g)}" aria-pressed="${g===cur}">${esc(g)}</button>`).join('');
+  $('pt').innerHTML=PT.filter(p=>cur==="All"||p[0]===cur).map(p=>`<div class="tile"><code>${esc(p[1])}</code><b>${esc(p[2])}</b><span class="s">Seen in: ${esc(p[3])}</span><div class="m"><span class="chip">${esc(p[0])}</span><span class="chip o">${esc(p[4])}</span><span class="chip">Wave ${esc(p[5])}</span>${p[6]?'<span class="chip d">✓ spike built</span>':''}</div></div>`).join('');};
+$('pf').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cur=b.dataset.g;renderPT();});
+renderPT();
+
+/* ---------- architecture boxes ---------- */
+const AB=[[26,62,248,40,"MapLibre editor (2D/2.5D)",0],[26,112,248,40,"three.js 3D view",0],[26,162,248,40,"engine WASM · Web Worker",1],[26,212,248,40,"review diff · approve",0],
+[366,62,238,40,"/api/plan · zod · limits",0],[366,112,238,40,"Claude → MissionSpec",0],[366,162,238,40,"engine WASM · Node",1],[366,212,238,40,"validation result",0],
+[696,62,258,36,"engine PyO3 wheel",1],[696,104,258,36,"Tier A Rust sim · Monte Carlo",0],[696,146,258,36,"onboard runtime + guard",1],[696,188,258,36,"Tier B PX4 SITL + link proxy",0],[696,230,258,36,"Python oracle (independent)",0],[696,272,258,36,"world pipeline: DEM, buildings",0]];
+$('archboxes').innerHTML=AB.map(b=>`<rect x="${b[0]}" y="${b[1]}" width="${b[2]}" height="${b[3]}" rx="6" fill="${b[5]?'var(--ultra)':'var(--soft)'}" stroke="${b[5]?'none':'currentColor'}" stroke-opacity=".35"/><text x="${b[0]+12}" y="${b[1]+b[3]/2+5}" fill="${b[5]?'#fff':'currentColor'}">${esc(b[4])}</text>`).join('');
+
+/* ---------- stages ---------- */
+const SG=[["S0 · 2D","Shapes on a map. Checks: fence, no-fly, ceiling, battery, leg length (the MVP)."],["S1 · terrain","Terrain model under every point. Adds terrain-following and checks for ground clearance and height above ground. Spike: done."],["S2 · buildings","Extruded footprints from Overture/OSM. Adds orbits and facades from footprint and height, plus obstacle clearance."],["S3 · mesh","Your own scans via OpenDroneMap, or synthetic worlds. Adds coverage viewpoints and mesh clearance."]];
+$('stages').innerHTML=SG.map(s=>`<div><b>${esc(s[0])}</b><p>${esc(s[1])}</p></div>`).join('');
+
+/* ---------- safety ---------- */
+const LY=[["L0","Schema","zod .strict() and Rust deny_unknown_fields: no unknown fields, no out-of-range numbers"],["L1","Engine validator","Same Rust code in browser, server, Python and onboard; the server's result is authoritative"],["L2","Python oracle","Written separately with shapely and its own terrain sampler, owned by a different person"],["L3","Human approval","Diff and envelope shown together; Approve and Export disabled while any violation remains"],["L4","Onboard guard","Small separate Rust module; checks every tick and can always force a return home or a landing"],["L5","Autopilot failsafes","PX4 geofence and lost-link settings stay on underneath"]];
+$('layers').innerHTML=LY.map(l=>`<div class="L"><b>${l[0]}</b><em>${esc(l[1])}</em><span>${esc(l[2])}</span></div>`).join('');
+
+/* ---------- ladder ---------- */
+const R=[["0","Continue","fly the plan"],["1","Degraded","slower, wider margins"],["2","Skip segment","drop low-priority work"],["3","Hold for link","loiter at a safe point"],["4","Return home","validated path"],["5","Land at site","pre-approved landing point"],["6","Land now","controlled descent"]];
+const F=[["Link lost",[0,3,4],"Heartbeat timeout. The drone keeps flying inside the envelope, holds briefly for the link, then returns home once the time without a link reaches its limit."],
+["Link noisy",[0,1],"Rising packet loss and CRC failures. It stores and forwards telemetry and treats the link as lost above a threshold."],
+["GPS degraded",[0,1,2],"EKF innovation and reported accuracy. It slows down, fuses other sources and cuts segments it can no longer afford."],
+["GPS lost / jammed",[1,2,4],"No fix. It switches to visual-inertial odometry plus terrain matching, then returns before position uncertainty exceeds the limit."],
+["GPS spoofed",[1,4],"Disagreement with the IMU, visual odometry, terrain match and neighbours. It rejects GPS and treats it as lost."],
+["Motor weak (hex)",[1,2,4],"Thrust-command saturation. It replans with the reduced climb and speed, rechecks the battery, and limps home."],
+["Motor out (quad)",[6],"Allocation residual. A quad cannot hold altitude, so the guard commands a controlled descent."],
+["Battery sag",[2,5],"Energy model residual. It cuts objective segments and lands at the nearest reachable approved site."]];
+let fi=0;
+const renderF=()=>{$('fl').innerHTML=F.map((f,i)=>`<button type="button" data-i="${i}" aria-pressed="${i===fi}">${esc(f[0])}</button>`).join('');
+  const path=F[fi][1],last=path[path.length-1];
+  $('ladder').innerHTML=R.map((r,i)=>`<div class="rung ${path.includes(i)?(i===last&&i>=4?'end':'on'):''}"><div style="height:${30+i*11}%"><b>${r[0]}</b><span>${esc(r[1])}</span><small>${esc(r[2])}</small></div></div>`).join('');
+  $('why').innerHTML=`<b>${esc(F[fi][0])}:</b> rungs ${path.join(' → ')}. ${esc(F[fi][2])}`;};
+$('fl').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;fi=+b.dataset.i;renderF();});
+renderF();
+
+/* ---------- tiers ---------- */
+const TR=[["Tier A · Rust sim","thousands of runs per minute",95,"medium fidelity",50],["Tier B · PX4 SITL + Gazebo","1–10 runs per minute",12,"real autopilot",90],["Tier C · replays","real time, labelled speed",30,"as recorded",90]];
+$('tiers').innerHTML=TR.map(t=>`<div class="tier"><b>${esc(t[0])}</b><div class="t"><div class="bar"><i style="width:${t[2]}%"></i></div><span class="note">speed: ${esc(t[1])}</span><div class="bar f"><i style="width:${t[4]}%"></i></div><span class="note">fidelity: ${esc(t[3])}</span></div></div>`).join('');
+
+/* ---------- neurogenesis + experiments ---------- */
+const NG=[["Damage Ladder R3: benign swarm, unit dropout × architecture","WAVE-15 swarm env, WAVE-16 research API","DroneOS: environment + baseline; NeuroGenesis: learned arms"],["Metrics D̃_H and Gini G","Coverage-based versions (INTERFACE-01 §4)","Same names, provisional definitions"],["Stop rule K2","E4 stop rule","A negative drone result counts toward K2"],["Limp-Home (B3), Servo-Honest Legs (B2)","Actuator-fault replanning (E2)","Same train-under-failure protocol"],["Wave 9 Edge AI: quantisation, fault injection, checksums","Policy loader with bit-flip injection (E5)","Shared fault vocabulary"],["3D Previews (three.js)","three.js mission view","Shared design tokens"]];
+$('ng').innerHTML=NG.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+const EX=[["E1","Does a typed spec cut constraint violations compared with raw waypoints?","Raw-waypoint prompt, frozen 60-prompt set","Not lower with 95% CI → keep raw as default"],["E2","Does onboard contingency finish more of the job than PX4 defaults?","PX4 default failsafes","Any breach → stop and fix"],["E3","Which GPS-denied fallback mix lasts longest?","Visual odometry only","Descriptive"],["E4","Does a learned swarm recover better on unseen failures?","Auction baseline, matched seeds","No held-out benefit → publish the negative"],["E5","Does the runtime stay safe under bit flips and quantisation?","Unprotected policy","Any breach with the checksum guard → blocker"]];
+$('ex').innerHTML=EX.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+
+/* ---------- waves ---------- */
+const W=[["08","Engine foundation","CI, contracts, WASM in app, Python wheel",22],["09","Pattern compilers","Every S0/S1 pattern + TS wrapper",34],["10","World data","Site packs, synthetic worlds, obstacles",24],["11","LLM spec + export","API v2, QGC / KMZ export, spec UI",30],["12","Viewer","MapLibre editor, three.js 3D",28],["13","Structure + 3D","Facades, mesh viewpoints",30],["14","Tier A + onboard","Simulator, onboard runtime, envelope",34],["15","Harness + swarm","Monte Carlo, CBBA-lite, metrics",32],["16","Swarm research API","SwarmEnv for NeuroGenesis, E4 baseline",18],["17","Tier B SITL","PX4 faults, link proxy, calibration",28,1],["18","Research UI","Fault timelines, swarm replay, experiments",22]];
+let acc=0;const tot=W.reduce((a,w)=>a+w[3],0);
+$('gantt').innerHTML=W.map(w=>{const l=acc/tot*100,wd=w[3]/tot*100;acc+=w[3];return `<div class="g"><div><b>WAVE-${w[0]} · ${esc(w[1])}</b><small>${esc(w[2])}</small></div><div class="t"><i class="${w[4]?'h':''}" style="left:${l.toFixed(2)}%;width:${wd.toFixed(2)}%"></i></div><div class="v">${w[3]} h</div></div>`;}).join('');
+
+/* ---------- spike ---------- */
+const SK=[["14","Rust tests pass: unit, property, parity"],["2.7×","WASM faster than turf at validating 100 fixtures"],["5.8 ms","1 km² terrain survey in WASM, 462 waypoints"],["17 µs","1 km² flat survey in Python"]];
+$('sk').innerHTML=SK.map(k=>`<div class="kpi"><b>${esc(k[0])}</b><span>${esc(k[1])}</span></div>`).join('');
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('cmd').textContent);$('copied').textContent='Copied';}catch(e){$('copied').textContent='Copy blocked; select the text instead';}});
+}
+</script>
+</body>
+</html>
