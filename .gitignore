@@ -47,3 +47,7 @@ yarn-error.log*
 # python sim
 sim/.venv
 __pycache__
+
+# rust engine (PLAN-11)
+/engine/target
+/engine/spike/pkg-*

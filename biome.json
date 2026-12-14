@@ -17,6 +17,7 @@
       "!sim",
       "!docs",
       "!schemas",
+      "!engine/fixtures",
       "!public/replays",
       "!coverage",
       "!playwright-report",

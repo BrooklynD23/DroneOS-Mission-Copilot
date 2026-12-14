@@ -1,0 +1,16 @@
+//! DroneOS mission engine (spike, PLAN-11).
+//!
+//! One pure Rust core, three runtimes: the browser and Vercel (WASM, via
+//! `droneos-engine-wasm`), Python on the workstation (`droneos-engine-py`), and later
+//! the simulated drone's companion computer. Rules from AGENT.md convention 3 hold:
+//! no clocks, randomness, network or file system in this crate.
+
+pub mod api;
+pub mod camera;
+pub mod geo;
+pub mod spec;
+pub mod survey;
+pub mod terrain;
+pub mod validate;
+
+pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");

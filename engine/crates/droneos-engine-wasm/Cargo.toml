@@ -1,0 +1,15 @@
+[package]
+name = "droneos-engine-wasm"
+description = "wasm-bindgen wrapper for droneos-engine (browser + Node/Vercel)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+droneos-engine = { path = "../droneos-engine" }
+wasm-bindgen.workspace = true

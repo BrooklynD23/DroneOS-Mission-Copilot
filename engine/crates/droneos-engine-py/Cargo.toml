@@ -1,0 +1,17 @@
+[package]
+name = "droneos-engine-py"
+description = "PyO3 wrapper for droneos-engine (3080 workstation experiments, sim/)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "droneos_engine"
+crate-type = ["cdylib"]
+
+[dependencies]
+# renamed: this cdylib is itself called droneos_engine (the Python module name)
+engine = { package = "droneos-engine", path = "../droneos-engine" }
+pyo3.workspace = true
