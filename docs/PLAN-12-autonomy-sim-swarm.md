@@ -1,6 +1,6 @@
 # PLAN-12 — Onboard autonomy, fault simulation, swarm, experiments
 
-Written 2026-12-14. Decisions D13–D14, D17–D20 in [PLAN-10 §2](PLAN-10-platform-expansion.md). Shared contract with NeuroGenesis: [INTERFACE-01](INTERFACE-01-neurogenesis.md).
+Written 2026-12-14. Decisions D13–D14, D17–D20 in [PLAN-10 §2](PLAN-10-platform-expansion.md). Swarm research interface: [INTERFACE-01](INTERFACE-01-neurogenesis.md) (DroneOS-only; NeuroGenesis is a separate application).
 
 ## 1. Goal and boundary
 
@@ -110,7 +110,7 @@ Selection: the estimator fuses what is healthy; the executive reads the resultin
 | Part | Classical baseline (ships first) | Learned arm (research) |
 |---|---|---|
 | Task split | Coverage partition weighted by remaining energy (strips for surveys, Voronoi-like for search) | Same initial split |
-| On dropout | Auction-style reassignment of orphaned cells (CBBA-lite); comms-aware (only reachable neighbours bid) | Decentralised local policy (GNN or NCA-style, NeuroGenesis architectures) trained in Tier A on the 3080 |
+| On dropout | Auction-style reassignment of orphaned cells (CBBA-lite); comms-aware (only reachable neighbours bid) | Decentralised local policy (GNN or NCA-style) trained in Tier A on the 3080; trainer not yet chosen (PLAN-10 §9 Q5) |
 | Comms | Lossy graph from §3; gossip of claimed cells | Same channel |
 | Safety | Every reassigned route re-validated; per-drone envelope and guard; deconfliction by altitude layers + time windows | Identical; policy outputs are proposals only |
 | Evaluation | Matched failure schedules (same seeds) for both arms; held-out failure types never seen in training | — |
@@ -124,7 +124,7 @@ Each experiment gets a `docs/EXP-0N-*.md` preregistration before its first run: 
 | E1 | Does the LLM writing a `MissionSpec` reduce constraint violations vs writing raw waypoints? | Raw-waypoint prompt, same model, frozen 60-prompt set | First-draft violation rate; repair rounds needed | If spec is not lower with 95% CI, keep raw as default and report |
 | E2 | Does onboard contingency complete more of the objective than PX4 default failsafes, at 0 breaches? | PX4 defaults (`NAV_DLL_ACT` RTH, `COM_POS_FS_ACT`) | Fraction of objective covered; breaches (must be 0) | Any breach → stop and fix; no gain on held-out faults → report negative |
 | E3 | Which GNSS-denied fallback combination keeps σ under `sigma_max` longest? | VIO only | Time-to-σ-limit; safe-land rate | — (descriptive) |
-| E4 | Does a learned decentralised swarm recover from unit dropout better than the auction baseline on held-out failures? | CBBA-lite baseline, matched seeds | D̃_H and lesion-impact Gini G (INTERFACE-01 §4) | No held-out benefit → publish the negative; counts toward NeuroGenesis K2 |
+| E4 | Does a learned decentralised swarm recover from unit dropout better than the auction baseline on held-out failures? | CBBA-lite baseline, matched seeds | D̃_H and lesion-impact Gini G (INTERFACE-01 §4) | No held-out benefit → publish the negative (DroneOS only; never counts toward NeuroGenesis K2) |
 | E5 | Does the onboard runtime stay safe under bit-flip and quantisation faults in its learned policy (Wave 9 link)? | Unprotected policy | Breaches; objective covered | Any breach with checksum guard on → blocker |
 
 ## 9. Compute
@@ -132,7 +132,7 @@ Each experiment gets a `docs/EXP-0N-*.md` preregistration before its first run: 
 | Work | Resource | Estimate `[estimate]` |
 |---|---|---|
 | Tier A sweeps (E2, E3) | CPU cores, `rayon` | 10⁴–10⁵ runs; hours on a desktop CPU |
-| Learned swarm arm (E4) | RTX 3080 | Same order as NeuroGenesis R3 (10–40 GPU-h); book through INTERFACE-01 §6 |
+| Learned swarm arm (E4) | RTX 3080 | 10–40 GPU-h; book nights through the owner (INTERFACE-01 §6) |
 | ODM meshing (S3) | RTX 3080 / CPU | Per site, hours |
 | Tier B confirmations | CPU + Docker | Tens of runs per configuration |
 

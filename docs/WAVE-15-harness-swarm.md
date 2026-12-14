@@ -19,13 +19,13 @@ Design: [PLAN-12 §2, §7–8](PLAN-12-autonomy-sim-swarm.md), [INTERFACE-01](IN
 
 ### T15.3 — INTERFACE-01 schemas and metrics
 - Files: `engine/crates/droneos-metrics/**`, `src/lib/schema/interface01.ts`, `src/lib/schema/interface01.test.ts`, `schemas/interface-01/*.json`, `scripts/export-schema.ts`
-- Do: zod + JSON Schema for `SwarmScenario`, `FaultEvent`, `FaultSchedule`, `RunRecord`; Rust `droneos-metrics` computes `P`, `P_pre`, `P_dmg`, D̃_H and Gini G exactly as INTERFACE-01 §4 (provisional until NeuroGenesis accepts) with the undefined-denominator rule.
+- Do: zod + JSON Schema for `SwarmScenario`, `FaultEvent`, `FaultSchedule`, `RunRecord`; Rust `droneos-metrics` computes `P`, `P_pre`, `P_dmg`, D̃_H and Gini G exactly as INTERFACE-01 §4 (DroneOS definitions, provisional until EXP-04) with the undefined-denominator rule.
 - Tests: hand-computed fixtures for D̃_H and G (even impact → G = 0, one unit carries all → G = (n−1)/n); schema drift.
 - Acceptance: `(cd engine && cargo test -p droneos-metrics)`, `pnpm vitest run src/lib/schema/interface01.test.ts`
 
 ### T15.4 — Policy loader for the learned arm
 - Files: `engine/crates/droneos-policy/**`
-- Do: load small MLP or message-passing GNN weights from JSON (layer sizes, activations, float32 weights) with a SHA-256 checksum; inference only; output = waypoint proposal; optional int8 quantisation and a bit-flip fault injector (E5, NeuroGenesis Wave 9 link).
+- Do: load small MLP or message-passing GNN weights from JSON (layer sizes, activations, float32 weights) with a SHA-256 checksum; inference only; output = waypoint proposal; optional int8 quantisation and a bit-flip fault injector (E5).
 - Tests: known small network → known outputs; checksum mismatch refused; quantised output within tolerance; bit-flip injector deterministic for a seed.
 - Acceptance: `(cd engine && cargo test -p droneos-policy)`
 

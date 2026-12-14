@@ -10,7 +10,7 @@ The MVP turns one sentence into a short list of waypoints and proves every check
 
 | # | Question | Decision | Consequence |
 |---|---|---|---|
-| D1 | How does this relate to NeuroGenesis ("biogenesis")? | All four: swarm/damage recovery, shared 3D viewer, edge-AI onboard, research method | §6 below; INTERFACE-01 |
+| D1 | How does this relate to NeuroGenesis ("biogenesis")? | All four: swarm/damage recovery, shared 3D viewer, edge-AI onboard, research method. **Superseded 2026-12-14: separate applications** (NeuroGenesis DD-18) | §6 below |
 | D2 | Which mission types first? | All of them, plus more drawn from existing programs | Catalogue §4; PLAN-13 tracks |
 | D3 | What does "flatten map to 3D" mean? | **Staged**: 2.5D (terrain, extruded buildings) first, full 3D mesh later | PLAN-11 §4 stages S0–S3 |
 | D4 | Where may output go? | **Simulation + export files** (QGC `.plan`, DJI KMZ/WPML), labelled not validated for flight | PLAN-11 §8; no live upload, ever, without a new decision |
@@ -21,7 +21,7 @@ The MVP turns one sentence into a short list of waypoints and proves every check
 | D9 | Native engine language? | Owner asked; recommended and adopted **Rust → WASM + PyO3** (§3) | `engine/` spike, PLAN-11 §7 |
 | D10 | Where does the validator live? | **Rust validator + independent Python oracle** | TS validator retired in WAVE-11 after parity; oracle stays separate |
 | D11 | 3D data? | **Open data** for planning; **Google/Cesium tiles for display only** | PLAN-11 §5; licence rules |
-| D12 | How to coordinate with NeuroGenesis sessions? | **Shared interface doc** | INTERFACE-01, copied into both repos |
+| D12 | How to coordinate with NeuroGenesis sessions? | **Shared interface doc**. **Superseded 2026-12-14**: NeuroGenesis did not adopt it | INTERFACE-01 is now DroneOS-only |
 | D13 | Swarm replanning? | **Classical baseline + learned arm** | PLAN-12 §7 |
 | D14 | Edge AI onboard? | **Onboard replanning**: keep working through lost link, bad GPS, broken parts or noisy links, using sensors and the plan | PLAN-12 §4–6 |
 | D15 | 3D viewer? | Owner asked for the best mix of looks and performance; adopted **MapLibre GL (2D/2.5D editing) + three.js WebGPU with 3d-tiles-renderer (3D)** | PLAN-11 §9 |
@@ -47,7 +47,7 @@ Spike evidence: the Rust validator matches the TS validator on **100/100** fixtu
 
 | User | Job | What they need from us |
 |---|---|---|
-| Owner as researcher | Run fault and swarm experiments; compare LLM-spec vs raw planning; feed NeuroGenesis R3 | Tier A sim at thousands of runs; preregistered metrics; reproducible seeds |
+| Owner as researcher | Run fault and swarm experiments; compare LLM-spec vs raw planning | Tier A sim at thousands of runs; preregistered metrics; reproducible seeds |
 | Demo audience | See "draw → 3D → validated → flown → reported" in 3–5 minutes | Hosted replay mode, honest labels, no keys |
 | Future operator (not now) | Plan real jobs and export them to an aircraft | Export files with a clear not-validated label; nothing more until a new decision |
 
@@ -87,20 +87,22 @@ Stages: S0 = 2D, S1 = 2.5D on terrain, S2 = 2.5D with extruded buildings, S3 = f
 | Simulation (Tier A/B/C) and file export with a not-validated label | Uploading to a real aircraft, real flight tests, BVLOS (Part 108 not final as of 2026-12-14, RESEARCH-04 §E) |
 | Single user, no accounts | Multi-tenant SaaS, billing (would need a paid host; Vercel Hobby is non-commercial) |
 
-## 6. How this connects to NeuroGenesis
+## 6. How this relates to NeuroGenesis
 
-Source: the NeuroGenesis Program Report and 3D Previews artifacts and the "Neurogenesis research initiative framework" session. Nothing there has been run yet ("0 measured numbers so far"), so every link below is a proposal both sides confirm through [INTERFACE-01](INTERFACE-01-neurogenesis.md).
+**Separate applications (owner decision 2026-12-14, recorded on the NeuroGenesis side as DD-18).** DroneOS is not part of the NeuroGenesis research spine: it is not the substrate for their Damage Ladder rung R3 (that stays on their HIVE/VMAS harness), and DroneOS results never count toward their stop rule K2. [INTERFACE-01](INTERFACE-01-neurogenesis.md) is a DroneOS-only document. Any future exchange (for example their draft `AirframeSpec` drone description, or a fault taxonomy mirrored by hash) is opt-in and needs a new decision on both sides.
 
-| NeuroGenesis item | DroneOS counterpart | Shape of the link |
+What remains is borrowed ideas, not links. Source: the NeuroGenesis Program Report and 3D Previews artifacts.
+
+| NeuroGenesis idea | DroneOS counterpart | What is borrowed |
 |---|---|---|
-| Damage Ladder **R3**: benign simulated swarm, unit dropout × architecture (10–40 GPU-h) | WAVE-15 swarm coverage with dropout, WAVE-16 research API; Tier A sim | DroneOS provides the environment, failure schedules and the classical baseline; NeuroGenesis provides learned-arm architectures and analysis |
-| Shared metrics: normalised post-damage recovery **D̃_H**, lesion-impact Gini **G** | Coverage-based versions of both (INTERFACE-01 §4) | Same names and definitions so R3 results drop into the ladder |
-| Stop rule **K2** (no held-out recovery benefit at ≥2 rungs → publish the negative) | Experiment E4 stop rule (PLAN-12 §8) | A negative drone result counts toward K2 |
-| **Limp-Home (B3)** and Servo-Honest Legs (B2): recovering from body damage | Actuator-fault experiments, onboard replanning after motor loss (E2) | Same "train under local failure, test on unseen failure" protocol |
-| **Wave 9 Edge AI** (Edge Chip scene: quantisation, fault injection, checksum protection) | Onboard runtime under bit-flip and quantisation faults with a checksum-protected guard (E5) | Shared fault-injection vocabulary |
-| **3D Previews** (three.js scenes) | three.js 3D mission view (PLAN-11 §9) | Shared design tokens and scene conventions |
-| Preregistration, matched nulls, honest labels | PLAN-12 §8 preregistered experiments; existing label rules (AGENT.md #7) | Same review discipline |
-| RTX 3080 GPU calendar (10 or 12 GB, VRAM unverified) | Tier A training runs, ODM meshing | Book GPU time through INTERFACE-01 §6 |
+| Damage Ladder **R3**: swarm unit dropout × architecture | E4 (PLAN-12 §8), WAVE-15/16 | The question shape only; DroneOS runs its own E4 |
+| Normalised post-damage recovery **D̃_H**, lesion-impact Gini **G** | DroneOS definitions in INTERFACE-01 §4 | Names and intent; definitions are DroneOS's own and not compared with NeuroGenesis numbers |
+| Stop rule **K2** | E4 stop rule | "No held-out benefit → publish the negative"; nothing counts toward K2 |
+| **Limp-Home (B3)** and Servo-Honest Legs (B2): recovering from body damage | Actuator-fault experiments, onboard replanning after motor loss (E2) | The "train under local failure, test on unseen failure" protocol |
+| **Wave 9 Edge AI** (Edge Chip scene: quantisation, fault injection, checksum protection) | Onboard runtime under bit-flip and quantisation faults with a checksum-protected guard (E5) | Fault-injection ideas; no shared vocabulary file |
+| **3D Previews** (three.js scenes) | three.js 3D mission view (PLAN-11 §9) | Visual style |
+| Preregistration, matched nulls, honest labels | PLAN-12 §8 preregistered experiments; existing label rules (AGENT.md #7) | The review discipline |
+| RTX 3080 GPU calendar (10 or 12 GB, VRAM unverified) | Tier A training runs, ODM meshing | Same workstation; book nights through the owner (INTERFACE-01 §6) |
 
 ## 7. Success metrics (platform level)
 
@@ -128,7 +130,8 @@ Source: the NeuroGenesis Program Report and 3D Previews artifacts and the "Neuro
 
 ## 9. Open questions for the owner
 
-1. Confirm the NeuroGenesis definitions of D̃_H and G before WAVE-15 (INTERFACE-01 §4 holds provisional drone versions).
+1. Settle the DroneOS definitions of D̃_H and G before WAVE-15 (INTERFACE-01 §4; the NeuroGenesis review suggestions listed in its §8 are optional input, not binding).
 2. Pick one real site (or a few) for the first committed site pack (terrain + buildings), or stay with synthetic sites until WAVE-10.
 3. Bump the PX4 SITL pin from `v1.18.0-rc1` to the now-stable `v1.18.0` once its image tag is confirmed (RESEARCH-04 §D).
 4. Do you want a Google Maps Platform key for photorealistic display (HUMAN-08), or open-data display only?
+5. With NeuroGenesis separate, who trains the E4 learned arm: a DroneOS training script (new deps, a PLAN-01 row), an outside trainer through the Python API, or no learned arm (E4 runs the baseline only)? Needed before WAVE-16 T16.3.

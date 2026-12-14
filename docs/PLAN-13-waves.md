@@ -16,7 +16,7 @@ Common gate core for WAVE-08+: `pnpm lint && pnpm test && pnpm build && uv run -
 | [WAVE-13](WAVE-13-structure-3d.md) | Patterns S2/S3 | Building scans and mesh viewpoint planning | T13.1 structure/facade/line-follow · T13.2 viewpoint_3d on meshes · T13.3 mesh import + ODM tooling · T13.4 coverage view | 12 | coverage fixtures | 30 |
 | [WAVE-14](WAVE-14-tier-a-onboard.md) | Autonomy | Tier A simulator and onboard runtime as separate crates; default envelope; EXP-02/03 preregistered | T14.1 `droneos-sim` · T14.2 `droneos-onboard` · T14.3 envelope compiler · T14.4 experiment template + EXP-02/03 | 09 | — | 34 |
 | [WAVE-15](WAVE-15-harness-swarm.md) | Autonomy + swarm | Closed loop, Monte Carlo, swarm core, INTERFACE-01 metrics, policy loader | T15.1 harness + CLI + Python env · T15.2 swarm env + CBBA-lite · T15.3 schemas + metrics · T15.4 policy loader | 14 | 0 breaches on CI sweep | 32 |
-| [WAVE-16](WAVE-16-swarm-research-api.md) | Swarm research | Python SwarmEnv for NeuroGenesis, E4 preregistration and baseline runs, policy-in-the-loop eval | T16.1 SwarmEnv/Batch · T16.2 EXP-04 + baseline · T16.3 policy arm | 15 | baseline reproducible | 18 |
+| [WAVE-16](WAVE-16-swarm-research-api.md) | Swarm research | Python SwarmEnv, E4 preregistration and baseline runs, policy-in-the-loop eval | T16.1 SwarmEnv/Batch · T16.2 EXP-04 + baseline · T16.3 policy arm | 15 | baseline reproducible | 18 |
 | [WAVE-17](WAVE-17-tier-b-sitl.md) | Autonomy | PX4 SITL with link proxy and failure injection; Tier A calibration; recorded fault replays | T17.1 link proxy · T17.2 onboard ↔ MAVLink + fault runner · T17.3 calibration + replays | 16 (+HUMAN-04) | proxy unit tests in CI; SITL local | 28 |
 | [WAVE-18](WAVE-18-research-ui.md) | Research UI | Fault timelines, swarm replay, contingency evidence, experiments page | T18.1 fault timeline · T18.2 swarm replay · T18.3 report + experiments page · T18.4 e2e | 17 | `pnpm e2e` | 22 |
 | | | | | | **Total** | **302** |
@@ -27,8 +27,7 @@ graph LR
   W9 --> W14[14 Tier A + onboard] --> W15[15 harness + swarm] --> W16[16 swarm research API] --> W17[17 Tier B SITL] --> W18[18 research UI]
   H4[HUMAN-04 Docker] -.-> W17
   H8[HUMAN-08 Google key, optional] -.-> W12
-  H7[HUMAN-07 workstation GPU] -.-> E4[E4 training, NeuroGenesis side]
-  W16 -.INTERFACE-01.-> NG[NeuroGenesis R3]
+  H7[HUMAN-07 workstation GPU] -.-> E4[E4 training, trainer open]
 ```
 
 The loop runs waves in number order, so WAVE-14 runs after WAVE-13 even though it only needs WAVE-09. To build autonomy first, run `{from:14, to:18}` after WAVE-09 and come back with `{from:10, to:13}` (WAVE-18 only needs the 3D view from WAVE-12 for its swarm 3D task; skip T18.2's 3D part if run early); the dependencies above allow it.
@@ -48,4 +47,4 @@ The loop runs waves in number order, so WAVE-14 runs after WAVE-13 even though i
 | Robotics / sim | Oracle, Tier A/B, link proxy, calibration (T08.3, T14.1, T15.1, WAVE-17) |
 | GenAI / API | LLM spec, E1, API v2 (T11.1, T11.2) |
 | Frontend | MapLibre, three.js, research UI (WAVE-12, 18) |
-| NeuroGenesis liaison | INTERFACE-01, swarm research API (T15.3, WAVE-16) |
+| Swarm research | INTERFACE-01, swarm research API (T15.3, WAVE-16) |

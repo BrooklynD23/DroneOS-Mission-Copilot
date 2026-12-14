@@ -1,8 +1,8 @@
-# WAVE-16 — Swarm research API (the NeuroGenesis R3 handoff)
+# WAVE-16 — Swarm research API
 Depends on: WAVE-15
 Human prerequisites: none
 
-Design: [PLAN-12 §7–8](PLAN-12-autonomy-sim-swarm.md), [INTERFACE-01 §3–6](INTERFACE-01-neurogenesis.md). After this wave the NeuroGenesis session can train learned arms against the DroneOS environment without touching this repo.
+Design: [PLAN-12 §7–8](PLAN-12-autonomy-sim-swarm.md), [INTERFACE-01 §3–6](INTERFACE-01-neurogenesis.md). After this wave any trainer can drive the DroneOS environment through Python without touching engine internals. NeuroGenesis is a separate application and is not a consumer (PLAN-10 §6); who trains the E4 learned arm is PLAN-10 §9 question 5.
 
 ## Tasks
 ### T16.1 — Python `SwarmEnv` and `SwarmEnvBatch`
@@ -13,7 +13,7 @@ Design: [PLAN-12 §7–8](PLAN-12-autonomy-sim-swarm.md), [INTERFACE-01 §3–6]
 
 ### T16.2 — E4 preregistration and baseline runs
 - Files: `docs/EXP-04-swarm-dropout.md`, `sim/droneos_sim/experiments/e4_baseline.py`, `sim/tests/test_e4_baseline.py`, `public/experiments/e4/baseline/**`
-- Do: preregister E4 with the template (held-out failure types listed; matched seeds; D̃_H and G; stop rule aligned with NeuroGenesis K2). Run the CBBA-lite baseline on the training and held-out schedules (small committed set; full sweep on the workstation, HUMAN-07) and commit RunRecords with the engine version.
+- Do: preregister E4 with the template (held-out failure types listed; matched seeds; D̃_H and G; stop rule: no held-out benefit → publish the negative). Run the CBBA-lite baseline on the training and held-out schedules (small committed set; full sweep on the workstation, HUMAN-07) and commit RunRecords with the engine version.
 - Tests: the script reproduces the committed small set byte-for-byte.
 - Acceptance: `uv run --project sim pytest -q sim/tests/test_e4_baseline.py`
 

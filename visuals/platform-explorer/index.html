@@ -122,7 +122,7 @@ footer{font-size:14px;color:var(--mute)}
 <header class="band">
 <div class="wrap">
 <h1>Draw in 2D, lift onto the world, prove it safe, fly it in simulation</h1>
-<p class="lede">DroneOS grows from one inspection demo into a planner for every drone job. The operator draws on a map, Claude fills a typed mission spec, and one Rust engine turns it into waypoints, lifts them onto terrain and buildings, and checks them. Then a simulated drone flies the route, coping with faults inside an envelope the operator approved. The swarm work is the drone rung of the NeuroGenesis Damage Ladder.</p>
+<p class="lede">DroneOS grows from one inspection demo into a planner for every drone job. The operator draws on a map, Claude fills a typed mission spec, and one Rust engine turns it into waypoints, lifts them onto terrain and buildings, and checks them. Then a simulated drone flies the route, coping with faults inside an envelope the operator approved. It borrows research methods from NeuroGenesis but stays a separate application.</p>
 
 <div class="hero">
   <div class="stage"><svg id="lift" viewBox="0 0 900 530" role="img" aria-label="A survey route over a hill, morphing between a flat map view and a 3D view"></svg></div>
@@ -211,7 +211,7 @@ footer{font-size:14px;color:var(--mute)}
 </figure>
 <div class="two" style="margin-top:22px">
 <div><h3>Why Rust over C++</h3><p>Rust reaches all four places with less build setup: wasm-bindgen for the web, a single abi3 Python wheel via PyO3, and memory safety for the onboard guard. C++ is stronger in mesh and robotics libraries (CGAL, Open3D, PCL). The plan uses those from Python, offline, and keeps them out of the engine.</p></div>
-<div><h3>Viewer: MapLibre + three.js</h3><p>Editing happens in MapLibre GL (2D/2.5D, terrain and extruded buildings). The 3D view is three.js WebGPU with a WebGL 2 fallback, plus NASA-AMMOS 3D Tiles, the same stack as the NeuroGenesis 3D previews. Google photorealistic tiles are for display only: their terms forbid caching and deriving geometry from them.</p></div>
+<div><h3>Viewer: MapLibre + three.js</h3><p>Editing happens in MapLibre GL (2D/2.5D, terrain and extruded buildings). The 3D view is three.js WebGPU with a WebGL 2 fallback, plus NASA-AMMOS 3D Tiles, the same stack and visual style as the NeuroGenesis 3D previews. Google photorealistic tiles are for display only: their terms forbid caching and deriving geometry from them.</p></div>
 </div>
 </div>
 </section>
@@ -251,9 +251,9 @@ footer{font-size:14px;color:var(--mute)}
 
 <section class="band" id="neuro">
 <div class="wrap">
-<h2>The swarm work is rung R3 of the NeuroGenesis Damage Ladder</h2>
-<p>Both projects use one method: train under local failure, test on failures never seen, damage against matched nulls, and publish the negative if there's no benefit. DroneOS provides the environment, the fault schedules and the classical baseline. NeuroGenesis provides the learned architectures. The shared contract is <code>docs/INTERFACE-01-neurogenesis.md</code>, version 0.1.0-draft; its metric definitions are provisional until NeuroGenesis accepts them.</p>
-<div class="scroll"><table class="stack"><thead><tr><th>NeuroGenesis</th><th>DroneOS counterpart</th><th>Link</th></tr></thead><tbody id="ng"></tbody></table></div>
+<h2>NeuroGenesis: a separate application, borrowed methods</h2>
+<p>You decided on 2026-12-14 that DroneOS and NeuroGenesis stay separate applications (NeuroGenesis decision DD-18). DroneOS is not rung R3 of their Damage Ladder; that stays on their HIVE/VMAS harness. DroneOS results never count toward their stop rule K2. <code>docs/INTERFACE-01-neurogenesis.md</code> (0.2.0-draft) is now DroneOS-only. What DroneOS keeps is the method: train under local failure, test on failures never seen, compare against matched nulls, and publish the negative if there's no benefit. Any future exchange, such as a drone description file, is opt-in and needs a new decision on both sides.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>NeuroGenesis idea</th><th>DroneOS counterpart</th><th>What is borrowed</th></tr></thead><tbody id="ng"></tbody></table></div>
 <h3 style="margin-top:28px">Preregistered experiments</h3>
 <div class="scroll"><table class="stack"><thead><tr><th>Id</th><th>Question</th><th>Baseline</th><th>Stop rule</th></tr></thead><tbody id="ex"></tbody></table></div>
 </div>
@@ -279,12 +279,13 @@ footer{font-size:14px;color:var(--mute)}
 
 <section class="band tint" id="open">
 <div class="wrap">
-<h2>Four answers needed from you</h2>
+<h2>Five answers needed from you</h2>
 <ul class="list">
-<li><b>Metric definitions</b>Confirm the NeuroGenesis definitions of D̃_H and Gini G before WAVE-15. INTERFACE-01 holds provisional drone versions.</li>
+<li><b>Metric definitions</b>Settle the DroneOS definitions of D̃_H and Gini G before WAVE-15. The NeuroGenesis review left optional suggestions, such as per-step recovery curves; they aren't binding.</li>
 <li><b>First real site</b>Pick a real site for the first terrain and buildings pack, or stay with synthetic worlds until WAVE-10.</li>
 <li><b>PX4 pin</b>PX4 v1.18.0 is now stable; the repo pins v1.18.0-rc1. Bump once the SITL image tag is confirmed.</li>
 <li><b>Photoreal display</b>Add a Google Map Tiles key (HUMAN-08), or keep display to open data only.</li>
+<li><b>Learned swarm trainer</b>With NeuroGenesis separate, who trains the E4 learned arm: a DroneOS training script, an outside trainer through the Python API, or none (baseline only)? Needed before WAVE-16.</li>
 </ul>
 <footer style="margin-top:24px">Source: branch <code>claude/keen-hypatia-536dyp</code> of DroneOS-Mission-Copilot · <code>docs/PLAN-10…13</code>, <code>INTERFACE-01</code>, <code>RESEARCH-04</code>, <code>WAVE-08…18</code>, <code>engine/</code>. Spike numbers measured 2026-12-14.</footer>
 </div>
@@ -351,7 +352,7 @@ $('follow').addEventListener('click',()=>setMode(true));$('fixed').addEventListe
 draw();
 
 /* ---------- decisions ---------- */
-const D=[["D1","Link to NeuroGenesis","All four: swarm recovery, shared 3D viewer, edge AI onboard, research method"],
+const D=[["D1","Link to NeuroGenesis","Superseded: separate applications (2026-12-14); methods and visual style borrowed only"],
 ["D2","Mission types","All, plus more from DJI, QGroundControl, UgCS, Pix4D, Site Scan"],
 ["D3","Flatten to 3D","Staged: 2.5D first (terrain, buildings), full 3D mesh later"],
 ["D4","Where output goes","Simulation + export files (QGC .plan, DJI KMZ), labelled not validated for flight"],
@@ -362,7 +363,7 @@ const D=[["D1","Link to NeuroGenesis","All four: swarm recovery, shared 3D viewe
 ["D9","Engine language","Rust → WASM + PyO3 (recommended after you asked)"],
 ["D10","Validator home","Rust validator + independent Python oracle"],
 ["D11","3D data","Open data for planning; Google/Cesium tiles for display only"],
-["D12","Working with NeuroGenesis","Shared interface doc in both repos"],
+["D12","Working with NeuroGenesis","Superseded: interface doc not adopted; DroneOS-only"],
 ["D13","Swarm replanning","Classical baseline + learned arm"],
 ["D14","Edge AI","Onboard replanning through lost link, bad GPS, broken parts, noise"],
 ["D15","3D viewer","MapLibre GL editor + three.js WebGPU + 3D Tiles (recommended after you asked)"],
@@ -438,13 +439,13 @@ const TR=[["Tier A · Rust sim","thousands of runs per minute",95,"medium fideli
 $('tiers').innerHTML=TR.map(t=>`<div class="tier"><b>${esc(t[0])}</b><div class="t"><div class="bar"><i style="width:${t[2]}%"></i></div><span class="note">speed: ${esc(t[1])}</span><div class="bar f"><i style="width:${t[4]}%"></i></div><span class="note">fidelity: ${esc(t[3])}</span></div></div>`).join('');
 
 /* ---------- neurogenesis + experiments ---------- */
-const NG=[["Damage Ladder R3: benign swarm, unit dropout × architecture","WAVE-15 swarm env, WAVE-16 research API","DroneOS: environment + baseline; NeuroGenesis: learned arms"],["Metrics D̃_H and Gini G","Coverage-based versions (INTERFACE-01 §4)","Same names, provisional definitions"],["Stop rule K2","E4 stop rule","A negative drone result counts toward K2"],["Limp-Home (B3), Servo-Honest Legs (B2)","Actuator-fault replanning (E2)","Same train-under-failure protocol"],["Wave 9 Edge AI: quantisation, fault injection, checksums","Policy loader with bit-flip injection (E5)","Shared fault vocabulary"],["3D Previews (three.js)","three.js mission view","Shared design tokens"]];
+const NG=[["Damage Ladder R3: swarm unit dropout × architecture","E4, WAVE-15 swarm env, WAVE-16 research API","The question shape; DroneOS runs its own E4"],["Metrics D̃_H and Gini G","DroneOS definitions (INTERFACE-01 §4)","Names and intent; numbers never compared"],["Stop rule K2","E4 stop rule","Publish the negative; nothing counts toward K2"],["Limp-Home (B3), Servo-Honest Legs (B2)","Actuator-fault replanning (E2)","Train under failure, test on unseen failure"],["Wave 9 Edge AI: quantisation, fault injection, checksums","Policy loader with bit-flip injection (E5)","Fault-injection ideas"],["3D Previews (three.js)","three.js mission view","Visual style"]];
 $('ng').innerHTML=NG.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
 const EX=[["E1","Does a typed spec cut constraint violations compared with raw waypoints?","Raw-waypoint prompt, frozen 60-prompt set","Not lower with 95% CI → keep raw as default"],["E2","Does onboard contingency finish more of the job than PX4 defaults?","PX4 default failsafes","Any breach → stop and fix"],["E3","Which GPS-denied fallback mix lasts longest?","Visual odometry only","Descriptive"],["E4","Does a learned swarm recover better on unseen failures?","Auction baseline, matched seeds","No held-out benefit → publish the negative"],["E5","Does the runtime stay safe under bit flips and quantisation?","Unprotected policy","Any breach with the checksum guard → blocker"]];
 $('ex').innerHTML=EX.map(r=>`<tr><td>${r[0]}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
 
 /* ---------- waves ---------- */
-const W=[["08","Engine foundation","CI, contracts, WASM in app, Python wheel",22],["09","Pattern compilers","Every S0/S1 pattern + TS wrapper",34],["10","World data","Site packs, synthetic worlds, obstacles",24],["11","LLM spec + export","API v2, QGC / KMZ export, spec UI",30],["12","Viewer","MapLibre editor, three.js 3D",28],["13","Structure + 3D","Facades, mesh viewpoints",30],["14","Tier A + onboard","Simulator, onboard runtime, envelope",34],["15","Harness + swarm","Monte Carlo, CBBA-lite, metrics",32],["16","Swarm research API","SwarmEnv for NeuroGenesis, E4 baseline",18],["17","Tier B SITL","PX4 faults, link proxy, calibration",28,1],["18","Research UI","Fault timelines, swarm replay, experiments",22]];
+const W=[["08","Engine foundation","CI, contracts, WASM in app, Python wheel",22],["09","Pattern compilers","Every S0/S1 pattern + TS wrapper",34],["10","World data","Site packs, synthetic worlds, obstacles",24],["11","LLM spec + export","API v2, QGC / KMZ export, spec UI",30],["12","Viewer","MapLibre editor, three.js 3D",28],["13","Structure + 3D","Facades, mesh viewpoints",30],["14","Tier A + onboard","Simulator, onboard runtime, envelope",34],["15","Harness + swarm","Monte Carlo, CBBA-lite, metrics",32],["16","Swarm research API","Python SwarmEnv, E4 baseline",18],["17","Tier B SITL","PX4 faults, link proxy, calibration",28,1],["18","Research UI","Fault timelines, swarm replay, experiments",22]];
 let acc=0;const tot=W.reduce((a,w)=>a+w[3],0);
 $('gantt').innerHTML=W.map(w=>{const l=acc/tot*100,wd=w[3]/tot*100;acc+=w[3];return `<div class="g"><div><b>WAVE-${w[0]} · ${esc(w[1])}</b><small>${esc(w[2])}</small></div><div class="t"><i class="${w[4]?'h':''}" style="left:${l.toFixed(2)}%;width:${wd.toFixed(2)}%"></i></div><div class="v">${w[3]} h</div></div>`;}).join('');
 

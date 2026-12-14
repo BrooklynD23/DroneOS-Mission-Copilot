@@ -39,6 +39,7 @@
 ## Log
 
 - 2026-12-14: platform expansion designed (PLAN-10…13, INTERFACE-01, RESEARCH-04, WAVE-08…18). Rust engine spike committed in `engine/`. Start the loop with `{from: 8}` because WAVE-07 is blocked on HUMAN-02.
+- 2026-12-14: owner decided DroneOS and NeuroGenesis stay separate applications (NeuroGenesis DD-18). INTERFACE-01 0.2.0 is DroneOS-only; DroneOS is not NeuroGenesis R3 and never counts toward K2. Open: who trains the E4 learned arm (PLAN-10 §9 Q5).
 
 ## Cross-review 2026-10-14
 - WAVE-01 T01.2: dropped `pnpm build` + `pnpm e2e` from task acceptance (collide with T01.1 edits); `playwright test --list` instead; both stay in the wave gate.
