@@ -36,6 +36,9 @@ export const Poi = z
   .strict();
 export type Poi = z.infer<typeof Poi>;
 
+/** Directory name under public/sites. */
+export const SiteId = z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/);
+
 export const Scenario = z
   .object({
     id: z.string(),
@@ -45,6 +48,7 @@ export const Scenario = z
     constraints: Constraints,
     pois: z.array(Poi),
     preset_requests: z.array(z.string().max(500)),
+    site_pack_id: SiteId.optional(),
   })
   .strict();
 export type Scenario = z.infer<typeof Scenario>;

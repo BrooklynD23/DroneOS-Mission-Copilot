@@ -1,0 +1,172 @@
+"""Seeded synthetic worlds around the PX4 SITL home, in the site-pack format.
+
+    python -m droneos_sim.world.synthetic --preset synthetic-hill --out public/sites/synthetic-hill
+
+The same preset and seed give byte-identical files: nothing here reads the clock.
+"""
+
+import argparse
+import math
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from droneos_sim.geo import M_PER_DEG_LAT
+from droneos_sim.terrain import Terrain
+from droneos_sim.world import pack
+
+# The home of the scenarios in src/data/scenarios, PX4 SITL's default.
+HOME_LAT, HOME_LON = 47.397742, 8.545594
+HOME_ELEV_M = 488.0
+HALF_M = 500.0
+CELL_M = 10.0
+HOME_CLEAR_M = 30.0
+GAP_M = 8.0
+
+
+@dataclass(frozen=True)
+class Preset:
+    name: str
+    title: str
+    relief_m: tuple[float, float]  # bounds on highest minus lowest ground
+    hills: int
+    buildings: int
+    height_m: tuple[float, float]
+    side_m: tuple[float, float]
+
+
+PRESETS = {
+    p.name: p
+    for p in (
+        Preset("synthetic-hill", "Synthetic hill", (40, 60), 6, 6, (4, 10), (8, 20)),
+        Preset("synthetic-campus", "Synthetic campus", (2, 6), 3, 30, (6, 18), (15, 45)),
+    )
+}
+
+
+def _heights(preset: Preset, rng: np.random.Generator, x: np.ndarray) -> np.ndarray:
+    """Gaussian hills plus one ridge on the ``x`` by ``x`` grid, scaled to the relief."""
+    east, north = np.meshgrid(x, x)
+    field = np.zeros_like(east)
+    for _ in range(preset.hills):
+        cx, cy = rng.uniform(-HALF_M, HALF_M, 2)
+        sigma = rng.uniform(0.2, 0.5) * HALF_M
+        amp = rng.uniform(0.3, 1.0)
+        field += amp * np.exp(-((east - cx) ** 2 + (north - cy) ** 2) / (2 * sigma**2))
+    angle = rng.uniform(0, math.pi)
+    offset = rng.uniform(-0.5, 0.5) * HALF_M
+    across = east * math.cos(angle) + north * math.sin(angle) - offset
+    field += np.exp(-(across**2) / (2 * (0.15 * HALF_M) ** 2))
+    relief = rng.uniform(*preset.relief_m)
+    return (field - field.min()) * (relief / (field.max() - field.min()))
+
+
+def _rectangles(preset: Preset, rng: np.random.Generator) -> list[tuple[float, ...]]:
+    """Axis-aligned ``(west, south, east, north, height)`` in metres from home."""
+    # ponytail: no rotation; add a heading once something needs skewed walls.
+    placed: list[tuple[float, ...]] = []
+    for _ in range(200 * preset.buildings):
+        if len(placed) == preset.buildings:
+            break
+        w, d = rng.uniform(*preset.side_m, 2)
+        x = rng.uniform(-HALF_M + GAP_M, HALF_M - GAP_M - w)
+        y = rng.uniform(-HALF_M + GAP_M, HALF_M - GAP_M - d)
+        height = rng.uniform(*preset.height_m)
+        c = HOME_CLEAR_M
+        if x < c and x + w > -c and y < c and y + d > -c:
+            continue
+        if any(
+            x < e + GAP_M and x + w > west - GAP_M and y < n + GAP_M and y + d > south - GAP_M
+            for west, south, e, n, _ in placed
+        ):
+            continue
+        placed.append((x, y, x + w, y + d, height))
+    if len(placed) < preset.buildings:
+        raise ValueError(f"could not place {preset.buildings} buildings without overlap")
+    return placed
+
+
+def generate(
+    preset: Preset, seed: int
+) -> tuple[dict[str, Any], dict[str, Any], list[dict[str, Any]], str]:
+    """``(site, terrain, buildings, attribution)`` for ``pack.write_pack``."""
+    rng = np.random.Generator(np.random.PCG64(seed))
+    m_per_deg_lon = M_PER_DEG_LAT * math.cos(math.radians(HOME_LAT))
+
+    def point(x: float, y: float) -> dict[str, float]:
+        return {
+            "lat": round(HOME_LAT + float(y) / M_PER_DEG_LAT, 7),
+            "lon": round(HOME_LON + float(x) / m_per_deg_lon, 7),
+        }
+
+    nodes = round(2 * HALF_M / CELL_M) + 1
+    x = np.linspace(-HALF_M, HALF_M, nodes)
+    heights = _heights(preset, rng, x)
+    middle = nodes // 2  # home is a grid node
+    heights += HOME_ELEV_M - heights[middle, middle]
+    terrain = {
+        "kind": "grid",
+        "lat0": HOME_LAT - HALF_M / M_PER_DEG_LAT,
+        "lon0": HOME_LON - HALF_M / m_per_deg_lon,
+        "dlat": CELL_M / M_PER_DEG_LAT,
+        "dlon": CELL_M / m_per_deg_lon,
+        "rows": nodes,
+        "cols": nodes,
+        "heights_m": [round(float(h), 2) for h in heights.ravel()],
+    }
+    ground = Terrain.from_json(terrain)
+
+    footprints = []
+    for index, (west, south, east, north, height) in enumerate(_rectangles(preset, rng)):
+        corners = [(west, south), (east, south), (east, north), (west, north)]
+        ring = [point(*c) for c in corners]
+        footprints.append(
+            {
+                "id": f"b{index}",
+                "footprint": ring,
+                "base_m": round(min(ground.elevation(**p) for p in ring), 2),
+                "height_m": round(float(height), 2),
+            }
+        )
+
+    box = [(-HALF_M, -HALF_M), (HALF_M, -HALF_M), (HALF_M, HALF_M), (-HALF_M, HALF_M)]
+    credit = "Synthetic terrain and buildings generated by this project; no real-world data"
+    site = {
+        "id": preset.name,
+        "title": preset.title,
+        "home": {"lat": HOME_LAT, "lon": HOME_LON},
+        "geofence": [point(*c) for c in box],
+        "no_fly": [],
+        "ceiling_m": 120,
+        "agl_band_m": [5, 120],
+        "attribution": [credit],
+    }
+    command = (
+        "uv run --project sim python -m droneos_sim.world.synthetic "
+        f"--preset {preset.name} --seed {seed} --out public/sites/{preset.name}"
+    )
+    attribution = (
+        f"# Attribution: {preset.name}\n\n{credit}.\n\nBuilt with:\n\n```bash\n{command}\n```\n"
+    )
+    return site, terrain, footprints, attribution
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="python -m droneos_sim.world.synthetic")
+    parser.add_argument("--preset", required=True, choices=sorted(PRESETS))
+    parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--out", required=True, help="pack directory, named after the preset")
+    args = parser.parse_args(argv)
+    out = Path(args.out)
+    if out.resolve().name != args.preset:
+        parser.error("the --out directory must be named after --preset")
+    try:
+        pack.write_pack(out, *generate(PRESETS[args.preset], args.seed))
+    except (ValueError, OSError) as err:
+        parser.error(str(err))
+
+
+if __name__ == "__main__":
+    main()

@@ -19,6 +19,7 @@
       "!schemas",
       "!engine/fixtures",
       "!public/replays",
+      "!public/sites",
       "!coverage",
       "!playwright-report",
       "!test-results",

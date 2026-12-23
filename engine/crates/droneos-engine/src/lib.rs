@@ -12,10 +12,12 @@ pub mod geo;
 pub mod geo_utm;
 pub mod mission_v2;
 pub mod modifiers;
+pub mod obstacles;
 pub mod patterns;
 pub mod pipeline;
 pub mod terrain;
 pub mod transit;
 pub mod validate;
+pub mod validate_ext;
 
 pub const ENGINE_VERSION: &str = env!("CARGO_PKG_VERSION");

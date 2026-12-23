@@ -51,3 +51,6 @@ __pycache__
 # rust engine (PLAN-11)
 /engine/target
 /engine/spike/pkg-*
+
+# raw map downloads for site packs (HUMAN-09)
+/data/

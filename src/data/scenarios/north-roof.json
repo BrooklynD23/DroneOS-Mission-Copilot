@@ -1,6 +1,7 @@
 {
   "id": "north-roof",
   "title": "North roof inspection",
+  "site_pack_id": "synthetic-campus",
   "home": { "lat": 47.397742, "lon": 8.545594 },
   "area": [
     { "lat": 47.39855048, "lon": 8.54453233 },
