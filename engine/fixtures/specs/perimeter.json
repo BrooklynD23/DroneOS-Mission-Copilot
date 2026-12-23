@@ -1,0 +1,28 @@
+{
+  "pattern": "perimeter",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "boundary": [
+    {
+      "lat": 47.3986,
+      "lon": 8.5448
+    },
+    {
+      "lat": 47.3986,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5448
+    }
+  ],
+  "offset_m": -5,
+  "camera_inward": true
+}

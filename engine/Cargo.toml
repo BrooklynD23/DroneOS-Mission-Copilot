@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/droneos-engine", "crates/droneos-engine-wasm", "crates/droneos-engine-py"]
+members = ["crates/*"]
 default-members = ["crates/droneos-engine"]
 
 [workspace.package]
@@ -16,6 +16,12 @@ serde_json = "=1.0.157"
 wasm-bindgen = "=0.2.130"
 pyo3 = { version = "=0.30.1", features = ["abi3-py312"] }
 proptest = "=1.12.0"
+# Geometry crates for the WAVE-09 compilers. geo without default features: its
+# "multithreading" feature pulls rayon, which the WASM build must not have.
+geo = { version = "=0.34.0", default-features = false }
+i_overlay = "=9.3.0"
+rstar = "=0.14.0"
+geographiclib-rs = "=0.2.7"
 
 [profile.release]
 opt-level = 3

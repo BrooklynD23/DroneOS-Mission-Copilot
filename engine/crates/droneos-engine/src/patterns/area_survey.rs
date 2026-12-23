@@ -1,31 +1,75 @@
-//! Area-survey compiler: polygon + camera + overlap -> terrain-following lawnmower.
+//! `area_survey`: polygon + camera + overlap -> terrain-following lawnmower.
+//! Equivalent ideas: DJI Area route, QGroundControl Survey, UgCS Area scan.
 
 use crate::geo::{Enu, LatLon, centroid, haversine_m};
-use crate::spec::{Action, AreaSurvey, CompiledMission, EngineWaypoint, SurveyMeta};
+use crate::mission_v2::{Action, CompiledMission, EngineWaypoint};
+use crate::patterns::{Altitude, AltitudeMode, heading, in_range, overlap, ring};
 use crate::terrain::Terrain;
+use std::collections::BTreeMap;
 
-fn check(s: &AreaSurvey) -> Result<(), String> {
-    if s.area.len() < 3 || s.area.len() > 200 {
-        return Err("area needs 3..200 vertices".into());
+pattern_params! {
+    pub struct AreaSurvey {
+        /// Survey polygon (implicitly closed).
+        pub area: Vec<LatLon>,
+        /// Image overlap along the pass (0..0.95).
+        pub front_overlap: f64,
+        /// Overlap between neighbouring passes (0..0.95).
+        pub side_overlap: f64,
+        /// Compass bearing of the passes in degrees; `None` = along the longest edge.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub heading_deg: Option<f64>,
+        /// Spacing of extra altitude waypoints along a pass when terrain-following.
+        #[serde(default = "default_terrain_step")]
+        pub terrain_step_m: f64,
+        /// Overshoot beyond the polygon at each pass end, so the aircraft is straight
+        /// and level before the first photo. Leaves the area; the geofence must allow it.
+        #[serde(default)]
+        pub turnaround_m: f64,
     }
-    s.camera.check()?;
-    let ov = |v: f64| (0.0..=0.95).contains(&v);
-    if !ov(s.front_overlap) || !ov(s.side_overlap) {
+}
+
+pub(crate) const fn default_terrain_step() -> f64 {
+    25.0
+}
+
+/// Field checks shared with `double_grid` and `oblique`.
+pub(crate) fn check_area(
+    area: &[LatLon],
+    front_overlap: f64,
+    side_overlap: f64,
+    heading_deg: Option<f64>,
+    terrain_step_m: f64,
+    turnaround_m: f64,
+) -> Result<(), String> {
+    ring("area", area)?;
+    if overlap("", front_overlap).is_err() || overlap("", side_overlap).is_err() {
         return Err("overlaps must be within 0..0.95".into());
     }
-    if !(1.0..=25.0).contains(&s.speed_mps) {
-        return Err("speed_mps must be within 1..25".into());
+    heading(heading_deg)?;
+    in_range("terrain_step_m", terrain_step_m, 5.0, 500.0)?;
+    in_range("turnaround_m", turnaround_m, 0.0, 100.0)
+}
+
+impl AreaSurvey {
+    pub fn check(&self) -> Result<(), String> {
+        self.check_common()?;
+        check_area(
+            &self.area,
+            self.front_overlap,
+            self.side_overlap,
+            self.heading_deg,
+            self.terrain_step_m,
+            self.turnaround_m,
+        )
     }
-    if !(5.0..=500.0).contains(&s.terrain_step_m) {
-        return Err("terrain_step_m must be within 5..500".into());
-    }
-    if !(0.0..=100.0).contains(&s.turnaround_m) {
-        return Err("turnaround_m must be within 0..100".into());
-    }
-    match (s.gsd_cm, s.agl_m) {
-        (Some(g), None) if g > 0.0 && g.is_finite() => Ok(()),
-        (None, Some(a)) if (2.0..=500.0).contains(&a) => Ok(()),
-        _ => Err("give exactly one of gsd_cm (>0) or agl_m (2..500)".into()),
+
+    pub fn compile(
+        &self,
+        home: LatLon,
+        terrain: &Terrain,
+        max_waypoints: usize,
+    ) -> Result<CompiledMission, String> {
+        compile_area_survey(self, home, terrain, max_waypoints)
     }
 }
 
@@ -64,24 +108,40 @@ fn scan_intervals(poly: &[[f64; 2]], y: f64) -> Vec<(f64, f64)> {
     xs.chunks_exact(2).map(|c| (c[0], c[1])).collect()
 }
 
-pub fn compile_area_survey(
+fn compile_area_survey(
     s: &AreaSurvey,
     home: LatLon,
     terrain: &Terrain,
     max_waypoints: usize,
 ) -> Result<CompiledMission, String> {
-    check(s)?;
+    s.check()?;
     terrain.check()?;
     let mut warnings = Vec::new();
+    // ponytail: accepted by the contract but not applied yet; say so instead of
+    // dropping them silently (WAVE-09 applies them).
+    for (set, name) in [
+        (s.gimbal.is_some(), "gimbal"),
+        (s.trigger.is_some(), "trigger"),
+        (s.modifiers.is_some(), "modifiers"),
+    ] {
+        if set {
+            warnings.push(format!("{name} is not applied by area_survey yet"));
+        }
+    }
 
-    let agl = s
-        .agl_m
-        .unwrap_or_else(|| s.camera.agl_for_gsd(s.gsd_cm.unwrap_or(0.0)));
+    let camera = s.camera.ok_or("area_survey needs a camera")?;
+    let agl = match s.altitude {
+        Altitude::Gsd(g) => camera.agl_for_gsd(g.gsd_cm),
+        Altitude::Height(h) if h.mode == AltitudeMode::Agl => h.value_m,
+        Altitude::Height(_) => {
+            return Err("area_survey supports only agl or gsd_cm altitude yet".into());
+        }
+    };
     if !(2.0..=500.0).contains(&agl) {
         return Err(format!("gsd gives {agl:.1} m above ground; allowed 2..500"));
     }
-    let gsd_cm = s.camera.gsd_cm_at(agl);
-    let (across, along) = s.camera.footprint_m(agl);
+    let gsd_cm = camera.gsd_cm_at(agl);
+    let (across, along) = camera.footprint_m(agl);
     let spacing = across * (1.0 - s.side_overlap);
     let trigger = along * (1.0 - s.front_overlap);
 
@@ -153,6 +213,9 @@ pub fn compile_area_survey(
             ));
         }
     }
+    if pts.is_empty() {
+        return Err("area_survey produced no waypoints; the area is degenerate".into());
+    }
     if s.turnaround_m > 0.0 {
         warnings.push(format!(
             "turnarounds extend {} m beyond the area",
@@ -175,6 +238,8 @@ pub fn compile_area_survey(
                 alt_agl_m: amsl - ground,
                 alt_rel_home_m: amsl - home_ground,
                 action: Action::None,
+                gimbal: None,
+                hold_s: None,
             }
         })
         .collect();
@@ -211,17 +276,25 @@ pub fn compile_area_survey(
 
     Ok(CompiledMission {
         pattern: "area_survey".into(),
-        meta: SurveyMeta {
-            agl_m: agl,
-            gsd_cm,
-            line_spacing_m: spacing,
-            trigger_distance_m: trigger,
-            heading_deg: heading,
-            passes,
-            route_m,
-            photo_estimate: (pass_len / trigger).ceil() as usize + passes,
-        },
+        meta: BTreeMap::from(
+            [
+                ("agl_m", agl),
+                ("gsd_cm", gsd_cm),
+                ("line_spacing_m", spacing),
+                // distance trigger (MAV_CMD_DO_SET_CAM_TRIGG_DIST / DJI distance interval)
+                ("trigger_distance_m", trigger),
+                ("heading_deg", heading),
+                ("passes", passes as f64),
+                ("route_m", route_m),
+                (
+                    "photo_estimate",
+                    ((pass_len / trigger).ceil() as usize + passes) as f64,
+                ),
+            ]
+            .map(|(k, v)| (k.to_string(), v)),
+        ),
         waypoints,
         warnings,
+        envelope: None,
     })
 }

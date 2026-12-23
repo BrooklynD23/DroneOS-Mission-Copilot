@@ -1,0 +1,14 @@
+{
+  "pattern": "sector_search",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "datum": {
+    "lat": 47.3983,
+    "lon": 8.5455
+  },
+  "radius_m": 50,
+  "sectors": 3
+}

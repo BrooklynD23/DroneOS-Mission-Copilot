@@ -1,0 +1,19 @@
+{
+  "pattern": "viewpoint_3d",
+  "speed_mps": 2,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "mesh_id": "north-roof-building",
+  "standoff_m": 8,
+  "max_incidence_deg": 60,
+  "target_coverage": 0.9,
+  "camera": {
+    "sensor_w_mm": 13.2,
+    "sensor_h_mm": 8.8,
+    "focal_mm": 8.8,
+    "image_w_px": 5472,
+    "image_h_px": 3648
+  }
+}

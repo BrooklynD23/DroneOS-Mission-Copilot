@@ -35,7 +35,7 @@ export function benchInput() {
         image_w_px: 5472,
         image_h_px: 3648,
       },
-      gsd_cm: 2.5,
+      altitude: { gsd_cm: 2.5 },
       front_overlap: 0.75,
       side_overlap: 0.65,
       heading_deg: 0,

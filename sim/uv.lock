@@ -2,6 +2,9 @@ version = 1
 revision = 5
 requires-python = "==3.12.*"
 
+[manifest]
+build-constraints = [{ name = "maturin", specifier = "==1.16.0" }]
+
 [[package]]
 name = "attrs"
 version = "26.1.0"
@@ -45,12 +48,19 @@ wheels = [
 ]
 
 [[package]]
+name = "droneos-engine"
+version = "0.1.0"
+source = { directory = "../engine/crates/droneos-engine-py" }
+
+[[package]]
 name = "droneos-sim"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "droneos-engine" },
     { name = "jsonschema" },
     { name = "mavsdk-grpc" },
+    { name = "numpy" },
     { name = "shapely" },
 ]
 
@@ -63,8 +73,10 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "droneos-engine", directory = "../engine/crates/droneos-engine-py" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "mavsdk-grpc", specifier = "==4.0.5" },
+    { name = "numpy", specifier = "==2.5.4" },
     { name = "shapely", specifier = "==2.2.0" },
 ]
 

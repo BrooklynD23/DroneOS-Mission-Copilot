@@ -7,7 +7,18 @@ dependencies = [
     "mavsdk-grpc==4.0.5",
     "shapely==2.2.0",
     "jsonschema==4.26.0",
+    "numpy==2.5.4",
+    "droneos-engine",
 ]
+
+[tool.uv]
+build-constraint-dependencies = ["maturin==1.16.0"]
+# uv does not notice Rust source edits, so rebuild the wheel on every sync/run
+# (cargo is incremental) rather than test a stale engine.
+reinstall-package = ["droneos-engine"]
+
+[tool.uv.sources]
+droneos-engine = { path = "../engine/crates/droneos-engine-py" }
 
 [dependency-groups]
 dev = [

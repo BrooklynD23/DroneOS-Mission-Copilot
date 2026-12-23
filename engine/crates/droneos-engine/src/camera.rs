@@ -16,10 +16,10 @@ impl Camera {
     pub fn check(&self) -> Result<(), String> {
         let pos = [self.sensor_w_mm, self.sensor_h_mm, self.focal_mm];
         if pos.iter().any(|v| !(v.is_finite() && *v > 0.0))
-            || self.image_w_px == 0
-            || self.image_h_px == 0
+            || !(1..=100_000).contains(&self.image_w_px)
+            || !(1..=100_000).contains(&self.image_h_px)
         {
-            return Err("camera dimensions must be positive".into());
+            return Err("camera dimensions must be positive, pixels within 1..100000".into());
         }
         Ok(())
     }

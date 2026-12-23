@@ -1,0 +1,300 @@
+//! MissionSpec: what the LLM (or the operator's form) produces. The LLM picks a
+//! pattern and its parameters; it never writes coordinates for a pattern route.
+//! Deterministic compilers turn a spec into waypoints (PLAN-11 §2). One module per
+//! pattern; names and ranges follow the WAVE-08 table and `src/lib/schema/spec.ts`.
+
+use crate::camera::Camera;
+use crate::geo::LatLon;
+use crate::mission_v2::{CompiledMission, Gimbal};
+use crate::terrain::Terrain;
+use serde::{Deserialize, Serialize};
+
+/// Declares a params struct with the common fields every pattern shares. A macro
+/// because `#[serde(flatten)]` cannot be combined with `deny_unknown_fields`.
+macro_rules! pattern_params {
+    ($(#[$meta:meta])* pub struct $name:ident { $($(#[$fmeta:meta])* pub $field:ident: $ty:ty,)* }) => {
+        #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        $(#[$meta])*
+        pub struct $name {
+            pub altitude: $crate::patterns::Altitude,
+            pub speed_mps: f64,
+            /// Hold constant height above ground (needs a terrain grid to matter).
+            #[serde(default = "crate::patterns::yes")]
+            pub terrain_follow: bool,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub camera: Option<$crate::camera::Camera>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub gimbal: Option<$crate::mission_v2::Gimbal>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub trigger: Option<$crate::patterns::Trigger>,
+            #[serde(default, skip_serializing_if = "Option::is_none")]
+            pub modifiers: Option<$crate::patterns::Modifiers>,
+            $($(#[$fmeta])* pub $field: $ty,)*
+        }
+
+        impl $name {
+            fn check_common(&self) -> Result<(), String> {
+                $crate::patterns::check_common(
+                    self.altitude,
+                    self.speed_mps,
+                    self.camera,
+                    self.gimbal,
+                    self.trigger,
+                    self.modifiers,
+                )
+            }
+        }
+    };
+}
+
+macro_rules! mission_spec {
+    ($($variant:ident($module:ident::$params:ident) = $name:literal,)*) => {
+        $(pub mod $module;
+        pub use $module::$params;)*
+
+        #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+        #[serde(tag = "pattern")]
+        pub enum MissionSpec {
+            $(#[serde(rename = $name)] $variant($params),)*
+        }
+
+        impl MissionSpec {
+            /// The `pattern` tag.
+            pub fn pattern(&self) -> &'static str {
+                match self { $(Self::$variant(_) => $name,)* }
+            }
+
+            /// Range checks serde cannot express.
+            pub fn check(&self) -> Result<(), String> {
+                match self { $(Self::$variant(s) => s.check(),)* }
+            }
+
+            pub fn compile(
+                &self,
+                home: LatLon,
+                terrain: &Terrain,
+                max_waypoints: usize,
+            ) -> Result<CompiledMission, String> {
+                in_range("max_waypoints", max_waypoints, 1, MAX_WAYPOINTS)?;
+                match self { $(Self::$variant(s) => s.compile(home, terrain, max_waypoints),)* }
+            }
+        }
+    };
+}
+
+mission_spec! {
+    AreaSurvey(area_survey::AreaSurvey) = "area_survey",
+    DoubleGrid(double_grid::DoubleGrid) = "double_grid",
+    Oblique(oblique::Oblique) = "oblique",
+    Orbit(orbit::Orbit) = "orbit",
+    StructureScan(structure_scan::StructureScan) = "structure_scan",
+    FacadeScan(facade_scan::FacadeScan) = "facade_scan",
+    Perimeter(perimeter::Perimeter) = "perimeter",
+    Panorama(panorama::Panorama) = "panorama",
+    Viewpoint3d(viewpoint_3d::Viewpoint3d) = "viewpoint_3d",
+    PoiInspection(poi_inspection::PoiInspection) = "poi_inspection",
+    CorridorScan(corridor_scan::CorridorScan) = "corridor_scan",
+    LineFollow(line_follow::LineFollow) = "line_follow",
+    ExpandingSquare(expanding_square::ExpandingSquare) = "expanding_square",
+    SectorSearch(sector_search::SectorSearch) = "sector_search",
+    ParallelTrack(parallel_track::ParallelTrack) = "parallel_track",
+    CreepingLine(creeping_line::CreepingLine) = "creeping_line",
+    SpraySwath(spray_swath::SpraySwath) = "spray_swath",
+    PatrolLoop(patrol_loop::PatrolLoop) = "patrol_loop",
+    Waypoints(waypoints::Waypoints) = "waypoints",
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AltitudeMode {
+    Agl,
+    Amsl,
+    RelHome,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Height {
+    pub mode: AltitudeMode,
+    pub value_m: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gsd {
+    pub gsd_cm: f64,
+}
+
+/// `{mode, value_m}` or `{gsd_cm}` (the latter needs a camera).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Altitude {
+    Height(Height),
+    Gsd(Gsd),
+}
+
+impl Altitude {
+    pub const fn gsd(gsd_cm: f64) -> Self {
+        Self::Gsd(Gsd { gsd_cm })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerKind {
+    Distance,
+    Time,
+    PerWaypoint,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Trigger {
+    pub kind: TriggerKind,
+    pub value: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Partition {
+    pub drones: u32,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Modifiers {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub split_by_battery: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partition: Option<Partition>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CompileInput {
+    pub spec: MissionSpec,
+    pub home: LatLon,
+    #[serde(default)]
+    pub terrain: Terrain,
+    /// Hard cap so a tiny GSD over a huge area fails fast instead of allocating.
+    /// At most `MAX_WAYPOINTS`.
+    #[serde(default = "default_max_waypoints")]
+    pub max_waypoints: usize,
+}
+
+/// `CompiledMission.waypoints` limit in `src/lib/schema/mission-v2.ts`.
+pub const MAX_WAYPOINTS: usize = 999;
+
+const fn default_max_waypoints() -> usize {
+    MAX_WAYPOINTS
+}
+
+pub(crate) const fn yes() -> bool {
+    true
+}
+
+pub(crate) fn check_common(
+    altitude: Altitude,
+    speed_mps: f64,
+    camera: Option<Camera>,
+    gimbal: Option<Gimbal>,
+    trigger: Option<Trigger>,
+    modifiers: Option<Modifiers>,
+) -> Result<(), String> {
+    in_range("speed_mps", speed_mps, 1.0, 25.0)?;
+    match altitude {
+        Altitude::Height(h) => {
+            let (lo, hi) = match h.mode {
+                AltitudeMode::Agl => (2.0, 500.0),
+                AltitudeMode::Amsl => (-500.0, 9000.0),
+                AltitudeMode::RelHome => (-500.0, 500.0),
+            };
+            in_range("altitude.value_m", h.value_m, lo, hi)?;
+        }
+        Altitude::Gsd(g) => {
+            in_range("altitude.gsd_cm", g.gsd_cm, 0.1, 50.0)?;
+            if camera.is_none() {
+                return Err("altitude.gsd_cm needs a camera".into());
+            }
+        }
+    }
+    if let Some(c) = camera {
+        c.check()?;
+    }
+    if let Some(g) = gimbal {
+        g.check()?;
+    }
+    if let Some(t) = trigger {
+        positive_up_to("trigger.value", t.value, 1000.0)?;
+    }
+    if let Some(p) = modifiers.and_then(|m| m.partition) {
+        in_range("modifiers.partition.drones", p.drones, 1, 16)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn not_implemented(pattern: &str) -> String {
+    format!("pattern {pattern} not implemented yet")
+}
+
+pub(crate) fn in_range<T: PartialOrd + std::fmt::Display + Copy>(
+    name: &str,
+    v: T,
+    lo: T,
+    hi: T,
+) -> Result<(), String> {
+    if (lo..=hi).contains(&v) {
+        Ok(())
+    } else {
+        Err(format!("{name} must be within {lo}..{hi}"))
+    }
+}
+
+/// `0 < v <= hi` (also rejects NaN).
+pub(crate) fn positive_up_to(name: &str, v: f64, hi: f64) -> Result<(), String> {
+    if v > 0.0 && v <= hi {
+        Ok(())
+    } else {
+        Err(format!("{name} must be above 0 and at most {hi}"))
+    }
+}
+
+/// String length in characters, as zod counts it (for the BMP).
+pub(crate) fn text(name: &str, s: &str, min: usize, max: usize) -> Result<(), String> {
+    in_range(name, s.chars().count(), min, max)
+}
+
+pub(crate) fn overlap(name: &str, v: f64) -> Result<(), String> {
+    in_range(name, v, 0.0, 0.95)
+}
+
+pub(crate) fn heading(v: Option<f64>) -> Result<(), String> {
+    v.map_or(Ok(()), |h| in_range("heading_deg", h, 0.0, 360.0))
+}
+
+pub(crate) fn standoff(v: f64) -> Result<(), String> {
+    in_range("standoff_m", v, 2.0, 100.0)
+}
+
+/// Search track spacing and search radius.
+pub(crate) fn search_m(name: &str, v: f64) -> Result<(), String> {
+    in_range(name, v, 5.0, 500.0)
+}
+
+pub(crate) fn point(name: &str, p: LatLon) -> Result<(), String> {
+    in_range(name, p.lat, -90.0, 90.0)?;
+    in_range(name, p.lon, -180.0, 180.0)
+}
+
+pub(crate) fn points(name: &str, ps: &[LatLon], min: usize, max: usize) -> Result<(), String> {
+    if ps.len() < min || ps.len() > max {
+        return Err(format!("{name} needs {min}..{max} points"));
+    }
+    ps.iter().try_for_each(|p| point(name, *p))
+}
+
+/// Implicitly closed polygon, same vertex limits as the zod `Ring`.
+pub(crate) fn ring(name: &str, ps: &[LatLon]) -> Result<(), String> {
+    points(name, ps, 3, 100)
+}

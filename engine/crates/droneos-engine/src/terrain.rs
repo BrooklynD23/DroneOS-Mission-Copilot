@@ -45,11 +45,10 @@ impl Terrain {
                 if *rows < 2 || *cols < 2 {
                     return Err("terrain grid needs at least 2x2 cells".into());
                 }
-                if heights_m.len() != rows * cols {
+                if rows.checked_mul(*cols) != Some(heights_m.len()) {
                     return Err(format!(
-                        "terrain grid has {} heights, expected {}",
-                        heights_m.len(),
-                        rows * cols
+                        "terrain grid has {} heights, expected {rows}x{cols}",
+                        heights_m.len()
                     ));
                 }
                 if !(*dlat > 0.0 && *dlon > 0.0) {
@@ -65,6 +64,37 @@ impl Terrain {
 
     pub fn is_flat(&self) -> bool {
         matches!(self, Terrain::Flat { .. })
+    }
+
+    /// Fractions of the straight lat/lon segment `a`->`b` where it crosses a grid
+    /// line. Between two of them the ground is one quadratic in the fraction. At
+    /// most `rows + cols` values, whatever the segment length.
+    pub fn grid_crossings(&self, a: LatLon, b: LatLon) -> Vec<f64> {
+        let Terrain::Grid {
+            lat0,
+            lon0,
+            dlat,
+            dlon,
+            rows,
+            cols,
+            ..
+        } = self
+        else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for (from, to, n) in [
+            ((a.lat - lat0) / dlat, (b.lat - lat0) / dlat, *rows),
+            ((a.lon - lon0) / dlon, (b.lon - lon0) / dlon, *cols),
+        ] {
+            // `as usize` saturates, so lines before the grid start at 0
+            let lo = from.min(to).ceil().max(0.0) as usize;
+            let hi = from.max(to).floor().min((n - 1) as f64);
+            if from != to && hi >= lo as f64 {
+                out.extend((lo..=hi as usize).map(|k| (k as f64 - from) / (to - from)));
+            }
+        }
+        out
     }
 
     /// Ground elevation at `p`, bilinear between grid posts, clamped at the edges.
@@ -134,5 +164,24 @@ mod tests {
         };
         assert!(bad.check().is_err());
         assert!(Terrain::Flat { elev_m: f64::NAN }.check().is_err());
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+
+    #[test]
+    fn oversized_grid_is_rejected_without_overflow() {
+        let t = Terrain::Grid {
+            lat0: 0.0,
+            lon0: 0.0,
+            dlat: 1.0,
+            dlon: 1.0,
+            rows: usize::MAX,
+            cols: 2,
+            heights_m: vec![],
+        };
+        assert!(t.check().is_err());
     }
 }

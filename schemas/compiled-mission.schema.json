@@ -1,0 +1,315 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "pattern": {
+      "type": "string",
+      "enum": [
+        "area_survey",
+        "double_grid",
+        "oblique",
+        "orbit",
+        "structure_scan",
+        "facade_scan",
+        "perimeter",
+        "panorama",
+        "viewpoint_3d",
+        "poi_inspection",
+        "corridor_scan",
+        "line_follow",
+        "expanding_square",
+        "sector_search",
+        "parallel_track",
+        "creeping_line",
+        "spray_swath",
+        "patrol_loop",
+        "waypoints"
+      ]
+    },
+    "waypoints": {
+      "minItems": 1,
+      "maxItems": 999,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^wp\\d{1,3}$"
+          },
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          },
+          "alt_amsl_m": {
+            "type": "number"
+          },
+          "alt_agl_m": {
+            "type": "number"
+          },
+          "alt_rel_home_m": {
+            "type": "number"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "photo",
+              "hover",
+              "none"
+            ]
+          },
+          "gimbal": {
+            "type": "object",
+            "properties": {
+              "pitch_deg": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 30
+              },
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "fixed",
+                  "poi"
+                ]
+              }
+            },
+            "required": [
+              "pitch_deg",
+              "mode"
+            ],
+            "additionalProperties": false
+          },
+          "hold_s": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 60
+          }
+        },
+        "required": [
+          "id",
+          "lat",
+          "lon",
+          "alt_amsl_m",
+          "alt_agl_m",
+          "alt_rel_home_m",
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "meta": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "hard_fence": {
+          "minItems": 3,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "no_fly": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "ring": {
+                "minItems": 3,
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "lon": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "ring"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "agl_band_m": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 500
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 500
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "battery_floor": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "dynamic_rth"
+            },
+            "margin_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90
+            }
+          },
+          "required": [
+            "mode",
+            "margin_pct"
+          ],
+          "additionalProperties": false
+        },
+        "t_link_max_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        },
+        "sigma_max_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "landing_sites": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "allowed": {
+          "minItems": 1,
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "continue_degraded",
+              "skip_segment",
+              "hold_for_link",
+              "rth",
+              "land_site",
+              "land_now"
+            ]
+          }
+        },
+        "objective_priority": {
+          "maxItems": 999,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "required": [
+        "hard_fence",
+        "no_fly",
+        "agl_band_m",
+        "battery_floor",
+        "t_link_max_s",
+        "sigma_max_m",
+        "landing_sites",
+        "allowed",
+        "objective_priority"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "pattern",
+    "waypoints",
+    "meta",
+    "warnings"
+  ],
+  "additionalProperties": false
+}

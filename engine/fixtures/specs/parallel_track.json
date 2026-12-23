@@ -1,0 +1,28 @@
+{
+  "pattern": "parallel_track",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "area": [
+    {
+      "lat": 47.3986,
+      "lon": 8.5448
+    },
+    {
+      "lat": 47.3986,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5448
+    }
+  ],
+  "track_spacing_m": 20,
+  "heading_deg": 90
+}

@@ -11,8 +11,16 @@ use serde::{Deserialize, Serialize};
 
 /// Climb/descent rate for the battery model (m/s); same knob as the TS validator.
 pub const CLIMB_RATE_MPS: f64 = 2.5;
-/// Sample spacing for terrain clearance along legs.
+/// Longest step between terrain samples along a leg; grid-line crossings and the
+/// extrema between them are sampled too, so no DEM cell is stepped over.
 pub const TERRAIN_SAMPLE_M: f64 = 10.0;
+/// Take-off / landing rule: smallest climb (altitude above home per horizontal
+/// metre from home) that counts as climbing out, so a low skim is at most
+/// `(min_agl_m + CLIMB_OUT_RISE_M) / CLIMB_OUT_GRADIENT` long.
+pub const CLIMB_OUT_GRADIENT: f64 = 0.05;
+/// Take-off / landing rule: ground this far above home ground is rising terrain
+/// (DEM noise below it), and nothing over it is excused.
+pub const CLIMB_OUT_RISE_M: f64 = 2.0;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Waypoint {
@@ -342,8 +350,15 @@ pub fn validate(
     }
 }
 
-/// Sample every leg (straight line, linear altitude) and compare with the ground.
-/// Take-off and landing legs (touching home) are exempt from the minimum.
+/// Sample every leg (straight line, linear altitude; home is on the ground) and
+/// compare with the ground.
+///
+/// Take-off rule (same as the Python oracle): on the leg leaving home, samples
+/// below `min_agl_m` are excused only from home up to the first sample where any
+/// of these fails: clearance is not negative and not shrinking; altitude above
+/// home is at least `CLIMB_OUT_GRADIENT` x distance from home; the ground is at
+/// most `CLIMB_OUT_RISE_M` above home ground. The far waypoint is never excused.
+/// The leg returning home is the mirror image.
 fn terrain_checks(
     legs: &[(usize, &Stop, &Stop)],
     leg_m: &[f64],
@@ -355,20 +370,48 @@ fn terrain_checks(
     let home_ground = t.elevation(home);
     let last = legs.len().saturating_sub(1);
     for ((i, a, b), m) in legs.iter().zip(leg_m) {
-        let n = (m / TERRAIN_SAMPLE_M).ceil().max(1.0) as usize;
-        let (mut lo, mut hi) = (f64::MAX, f64::MIN);
-        for s in 0..=n {
-            let f = s as f64 / n as f64;
+        // (clearance, altitude above home, ground above home ground) at a fraction
+        let at = |f: f64| {
             let p = LatLon::new(
                 a.ll.lat + (b.ll.lat - a.ll.lat) * f,
                 a.ll.lon + (b.ll.lon - a.ll.lon) * f,
             );
-            let agl = home_ground + a.alt + (b.alt - a.alt) * f - t.elevation(p);
-            lo = lo.min(agl);
-            hi = hi.max(agl);
+            let alt = a.alt + (b.alt - a.alt) * f;
+            let rise = t.elevation(p) - home_ground;
+            (alt - rise, alt, rise)
+        };
+        let mut samples: Vec<(f64, f64, f64, f64)> = sample_fractions(t, a.ll, b.ll, *m, at)
+            .into_iter()
+            .map(|f| {
+                let (agl, alt, rise) = at(f);
+                (f, agl, alt, rise)
+            })
+            .collect();
+        let hi = samples.iter().map(|s| s.1).fold(f64::MIN, f64::max);
+        // `last == 0` is an empty mission: home to home, nothing is flown.
+        let landing = *i == last;
+        if landing {
+            samples.reverse(); // walk the landing leg from home, like the take-off leg
         }
-        let endpoint_leg = *i == 0 || *i == last;
-        if !endpoint_leg && lo < lim.min_agl_m {
+        let skip = if *i == 0 || landing {
+            let from_home = |f: f64| m * if landing { 1.0 - f } else { f };
+            let mut prev = 0.0;
+            samples[..samples.len() - 1]
+                .iter()
+                .take_while(|&&(f, agl, alt, rise)| {
+                    let excused = agl >= prev
+                        && agl < lim.min_agl_m
+                        && alt >= CLIMB_OUT_GRADIENT * from_home(f)
+                        && rise <= CLIMB_OUT_RISE_M;
+                    prev = agl;
+                    excused
+                })
+                .count()
+        } else {
+            0
+        };
+        let lo = samples[skip..].iter().map(|s| s.1).fold(f64::MAX, f64::min);
+        if last > 0 && lo < lim.min_agl_m {
             out.push(Violation {
                 leg: Some(*i),
                 measured: Some(round1(lo)),
@@ -403,4 +446,34 @@ fn terrain_checks(
             });
         }
     }
+}
+
+/// Sorted fractions of a leg to sample: every `TERRAIN_SAMPLE_M`, every grid line,
+/// and the highest or lowest point of clearance and ground in between (both are
+/// quadratics there), so the extremes are exact however fine the DEM.
+fn sample_fractions(
+    t: &Terrain,
+    a: LatLon,
+    b: LatLon,
+    length_m: f64,
+    at: impl Fn(f64) -> (f64, f64, f64),
+) -> Vec<f64> {
+    let n = (length_m / TERRAIN_SAMPLE_M).ceil().max(1.0) as usize;
+    let mut fs: Vec<f64> = (0..=n).map(|s| s as f64 / n as f64).collect();
+    fs.extend(t.grid_crossings(a, b));
+    fs.sort_by(f64::total_cmp);
+    let mut extrema = Vec::new();
+    for w in fs.windows(2) {
+        let (p0, pm, p1) = (at(w[0]), at((w[0] + w[1]) / 2.0), at(w[1]));
+        for (y0, ym, y1) in [(p0.0, pm.0, p1.0), (p0.2, pm.2, p1.2)] {
+            let curve = 2.0 * (y0 + y1 - 2.0 * ym);
+            let u = (curve - (y1 - y0)) / (2.0 * curve);
+            if curve.abs() > 1e-9 && u > 0.0 && u < 1.0 {
+                extrema.push(w[0] + (w[1] - w[0]) * u);
+            }
+        }
+    }
+    fs.extend(extrema);
+    fs.sort_by(f64::total_cmp);
+    fs
 }

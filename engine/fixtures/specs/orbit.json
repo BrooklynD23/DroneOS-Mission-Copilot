@@ -1,0 +1,27 @@
+{
+  "pattern": "orbit",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "center": {
+    "lat": 47.3988,
+    "lon": 8.5455
+  },
+  "radius_m": 30,
+  "laps": 1,
+  "points_per_lap": 16,
+  "clockwise": true,
+  "gimbal": {
+    "pitch_deg": -30,
+    "mode": "poi"
+  },
+  "camera": {
+    "sensor_w_mm": 13.2,
+    "sensor_h_mm": 8.8,
+    "focal_mm": 8.8,
+    "image_w_px": 5472,
+    "image_h_px": 3648
+  }
+}

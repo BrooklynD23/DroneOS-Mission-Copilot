@@ -1,0 +1,29 @@
+{
+  "pattern": "structure_scan",
+  "speed_mps": 3,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "footprint": [
+    {
+      "lat": 47.3987,
+      "lon": 8.5452
+    },
+    {
+      "lat": 47.3987,
+      "lon": 8.5458
+    },
+    {
+      "lat": 47.3989,
+      "lon": 8.5458
+    },
+    {
+      "lat": 47.3989,
+      "lon": 8.5452
+    }
+  ],
+  "standoff_m": 10,
+  "layer_step_m": 5,
+  "top_m": 15
+}

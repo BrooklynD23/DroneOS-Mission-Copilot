@@ -1,0 +1,30 @@
+{
+  "pattern": "facade_scan",
+  "speed_mps": 2,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "face": [
+    {
+      "lat": 47.3987,
+      "lon": 8.5452
+    },
+    {
+      "lat": 47.3987,
+      "lon": 8.5458
+    }
+  ],
+  "base_m": 3,
+  "top_m": 15,
+  "standoff_m": 8,
+  "vertical_overlap": 0.6,
+  "horizontal_overlap": 0.6,
+  "camera": {
+    "sensor_w_mm": 13.2,
+    "sensor_h_mm": 8.8,
+    "focal_mm": 8.8,
+    "image_w_px": 5472,
+    "image_h_px": 3648
+  }
+}

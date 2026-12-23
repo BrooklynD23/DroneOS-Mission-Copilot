@@ -1,0 +1,29 @@
+{
+  "pattern": "spray_swath",
+  "speed_mps": 4,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 5
+  },
+  "field": [
+    {
+      "lat": 47.3979,
+      "lon": 8.5443
+    },
+    {
+      "lat": 47.3979,
+      "lon": 8.5452
+    },
+    {
+      "lat": 47.3983,
+      "lon": 8.5452
+    },
+    {
+      "lat": 47.3983,
+      "lon": 8.5443
+    }
+  ],
+  "swath_m": 5,
+  "headland_m": 5,
+  "heading_deg": 90
+}

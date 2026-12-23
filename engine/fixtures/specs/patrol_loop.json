@@ -1,0 +1,33 @@
+{
+  "pattern": "patrol_loop",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "route": [
+    {
+      "lat": 47.398,
+      "lon": 8.5445
+    },
+    {
+      "lat": 47.3988,
+      "lon": 8.5445
+    },
+    {
+      "lat": 47.3988,
+      "lon": 8.547
+    },
+    {
+      "lat": 47.398,
+      "lon": 8.547
+    }
+  ],
+  "loops": 2,
+  "dwell": [
+    {
+      "index": 1,
+      "hold_s": 10
+    }
+  ]
+}

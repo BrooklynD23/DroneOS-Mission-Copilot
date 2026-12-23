@@ -1,0 +1,32 @@
+{
+  "pattern": "corridor_scan",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "line": [
+    {
+      "lat": 47.3981,
+      "lon": 8.5448
+    },
+    {
+      "lat": 47.3984,
+      "lon": 8.5456
+    },
+    {
+      "lat": 47.3988,
+      "lon": 8.5466
+    }
+  ],
+  "width_m": 40,
+  "side_overlap": 0.65,
+  "front_overlap": 0.75,
+  "camera": {
+    "sensor_w_mm": 13.2,
+    "sensor_h_mm": 8.8,
+    "focal_mm": 8.8,
+    "image_w_px": 5472,
+    "image_h_px": 3648
+  }
+}

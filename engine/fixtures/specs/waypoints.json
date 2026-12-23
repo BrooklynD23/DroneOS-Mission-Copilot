@@ -1,0 +1,31 @@
+{
+  "pattern": "waypoints",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "mission": {
+    "mission_id": "raw-north-roof",
+    "speed_mps": 5,
+    "waypoints": [
+      {
+        "id": "wp1",
+        "lat": 47.39881997,
+        "lon": 8.545594,
+        "alt_m": 30,
+        "action": "photo",
+        "hold_s": 3
+      },
+      {
+        "id": "wp2",
+        "lat": 47.39873014,
+        "lon": 8.54479775,
+        "alt_m": 30,
+        "action": "photo",
+        "hold_s": 3
+      }
+    ],
+    "notes": []
+  }
+}

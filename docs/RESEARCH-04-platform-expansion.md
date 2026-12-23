@@ -13,6 +13,7 @@ Checked 2026-12-14 on crates.io, PyPI, npm and official docs (researcher agent +
 | geo | 0.34.0 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/geo) | MSRV 1.90 |
 | i_overlay | 9.3.0 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/i_overlay) | Polygon booleans |
 | rstar | 0.14.0 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/rstar) | R-tree |
+| geographiclib-rs | 0.2.7 | MIT | [crates.io](https://crates.io/crates/geographiclib-rs) | Latest per `cargo search` (checked 2026-12-23); geodesics, for long corridors in WAVE-09 |
 | parry3d | 0.31.1 | Apache-2.0 | [crates.io](https://crates.io/crates/parry3d) | |
 | nalgebra | 0.35.0 | Apache-2.0 | [crates.io](https://crates.io/crates/nalgebra) | |
 | rayon | 1.12.0 | MIT OR Apache-2.0 | [crates.io](https://crates.io/crates/rayon) | |

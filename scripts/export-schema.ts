@@ -2,10 +2,13 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import { Envelope } from "@/lib/schema/envelope";
 import { Mission } from "@/lib/schema/mission";
+import { CompiledMission } from "@/lib/schema/mission-v2";
 import { ReplayManifest, TelemetrySample } from "@/lib/schema/replay";
 import { Report } from "@/lib/schema/report";
 import { Scenario } from "@/lib/schema/scenario";
+import { MissionSpec } from "@/lib/schema/spec";
 
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "schemas");
 
@@ -15,11 +18,18 @@ const TARGETS = [
   ["telemetry-sample", TelemetrySample],
   ["replay-manifest", ReplayManifest],
   ["report", Report],
+  ["spec", MissionSpec],
+  ["envelope", Envelope],
+  ["compiled-mission", CompiledMission],
 ] as const;
 
 mkdirSync(OUT_DIR, { recursive: true });
 for (const [name, schema] of TARGETS) {
-  const jsonSchema = z.toJSONSchema(schema, { target: "draft-2020-12" });
+  // io: "input" keeps fields with defaults optional.
+  const jsonSchema = z.toJSONSchema(schema, {
+    target: "draft-2020-12",
+    io: "input",
+  });
   const file = join(OUT_DIR, `${name}.schema.json`);
   writeFileSync(file, `${JSON.stringify(jsonSchema, null, 2)}\n`, "utf8");
 }

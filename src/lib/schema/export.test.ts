@@ -2,10 +2,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
+import { Envelope } from "./envelope";
 import { Mission } from "./mission";
+import { CompiledMission } from "./mission-v2";
 import { ReplayManifest, TelemetrySample } from "./replay";
 import { Report } from "./report";
 import { Scenario } from "./scenario";
+import { MissionSpec } from "./spec";
 
 const SCHEMAS_DIR = join(process.cwd(), "schemas");
 
@@ -15,11 +18,14 @@ const EXPORTED = {
   "telemetry-sample.schema.json": TelemetrySample,
   "replay-manifest.schema.json": ReplayManifest,
   "report.schema.json": Report,
+  "spec.schema.json": MissionSpec,
+  "envelope.schema.json": Envelope,
+  "compiled-mission.schema.json": CompiledMission,
 } as const;
 
 function freshExport(schema: z.ZodType): string {
   return `${JSON.stringify(
-    z.toJSONSchema(schema, { target: "draft-2020-12" }),
+    z.toJSONSchema(schema, { target: "draft-2020-12", io: "input" }),
     null,
     2,
   )}\n`;

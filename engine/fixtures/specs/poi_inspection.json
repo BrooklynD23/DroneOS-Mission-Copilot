@@ -1,0 +1,27 @@
+{
+  "pattern": "poi_inspection",
+  "speed_mps": 3,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "pois": [
+    {
+      "id": "roof-hatch-n",
+      "lat": 47.39881997,
+      "lon": 8.545594,
+      "standoff_m": 8,
+      "hold_s": 5
+    },
+    {
+      "id": "solar-array",
+      "lat": 47.39873014,
+      "lon": 8.54479775,
+      "standoff_m": 10,
+      "hold_s": 10
+    }
+  ],
+  "modifiers": {
+    "split_by_battery": true
+  }
+}

@@ -28,7 +28,7 @@ except ValueError as e:
 
 area = [{"lat": 47.0, "lon": 8.0}, {"lat": 47.009, "lon": 8.0}, {"lat": 47.009, "lon": 8.013}, {"lat": 47.0, "lon": 8.013}]
 spec = {
-    "pattern": "area_survey", "area": area, "gsd_cm": 2.5, "front_overlap": 0.75, "side_overlap": 0.65, "speed_mps": 12,
+    "pattern": "area_survey", "area": area, "altitude": {"gsd_cm": 2.5}, "front_overlap": 0.75, "side_overlap": 0.65, "speed_mps": 12,
     "camera": {"sensor_w_mm": 13.2, "sensor_h_mm": 8.8, "focal_mm": 8.8, "image_w_px": 5472, "image_h_px": 3648},
 }
 s = json.dumps({"spec": spec, "home": area[0], "terrain": {"kind": "flat", "elev_m": 400}})

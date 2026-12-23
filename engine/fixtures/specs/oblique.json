@@ -1,0 +1,42 @@
+{
+  "pattern": "oblique",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "tilt_deg": 45,
+  "directions": 4,
+  "gimbal": {
+    "pitch_deg": -45,
+    "mode": "fixed"
+  },
+  "camera": {
+    "sensor_w_mm": 13.2,
+    "sensor_h_mm": 8.8,
+    "focal_mm": 8.8,
+    "image_w_px": 5472,
+    "image_h_px": 3648
+  },
+  "area": [
+    {
+      "lat": 47.3986,
+      "lon": 8.5448
+    },
+    {
+      "lat": 47.3986,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5448
+    }
+  ],
+  "front_overlap": 0.75,
+  "side_overlap": 0.65,
+  "turnaround_m": 0
+}

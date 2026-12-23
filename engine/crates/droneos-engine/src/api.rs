@@ -4,8 +4,8 @@
 //! ponytail: JSON copies cost ~O(waypoints); fine up to thousands of waypoints.
 //! Upgrade path for meshes and swarm batches: typed arrays / zero-copy buffers.
 
-use crate::spec::{CompileInput, CompiledMission, MissionSpec};
-use crate::survey::compile_area_survey;
+use crate::mission_v2::CompiledMission;
+use crate::patterns::CompileInput;
 use crate::terrain::Terrain;
 use crate::validate::{AglLimits, Mission, Site, ValidationResult, validate};
 use serde::Deserialize;
@@ -14,11 +14,9 @@ use serde::Deserialize;
 pub const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn compile(input: &CompileInput) -> Result<CompiledMission, String> {
-    match &input.spec {
-        MissionSpec::AreaSurvey(s) => {
-            compile_area_survey(s, input.home, &input.terrain, input.max_waypoints)
-        }
-    }
+    input
+        .spec
+        .compile(input.home, &input.terrain, input.max_waypoints)
 }
 
 fn parse<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, String> {

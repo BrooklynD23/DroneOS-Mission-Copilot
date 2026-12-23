@@ -1,0 +1,41 @@
+{
+  "pattern": "area_survey",
+  "speed_mps": 5,
+  "altitude": {
+    "gsd_cm": 1.0
+  },
+  "terrain_follow": true,
+  "terrain_step_m": 25,
+  "trigger": {
+    "kind": "distance",
+    "value": 10
+  },
+  "camera": {
+    "sensor_w_mm": 13.2,
+    "sensor_h_mm": 8.8,
+    "focal_mm": 8.8,
+    "image_w_px": 5472,
+    "image_h_px": 3648
+  },
+  "area": [
+    {
+      "lat": 47.3986,
+      "lon": 8.5448
+    },
+    {
+      "lat": 47.3986,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5472
+    },
+    {
+      "lat": 47.399,
+      "lon": 8.5448
+    }
+  ],
+  "front_overlap": 0.75,
+  "side_overlap": 0.65,
+  "turnaround_m": 0
+}

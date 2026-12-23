@@ -1,4 +1,4 @@
-//! DroneOS mission engine (spike, PLAN-11).
+//! DroneOS mission engine (PLAN-11).
 //!
 //! One pure Rust core, three runtimes: the browser and Vercel (WASM, via
 //! `droneos-engine-wasm`), Python on the workstation (`droneos-engine-py`), and later
@@ -7,9 +7,10 @@
 
 pub mod api;
 pub mod camera;
+pub mod envelope;
 pub mod geo;
-pub mod spec;
-pub mod survey;
+pub mod mission_v2;
+pub mod patterns;
 pub mod terrain;
 pub mod validate;
 

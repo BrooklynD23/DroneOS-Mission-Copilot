@@ -1,0 +1,14 @@
+{
+  "pattern": "expanding_square",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "datum": {
+    "lat": 47.3983,
+    "lon": 8.5455
+  },
+  "track_spacing_m": 20,
+  "legs": 8
+}

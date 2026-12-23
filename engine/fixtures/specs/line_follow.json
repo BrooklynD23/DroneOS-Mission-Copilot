@@ -1,0 +1,24 @@
+{
+  "pattern": "line_follow",
+  "speed_mps": 5,
+  "altitude": {
+    "mode": "agl",
+    "value_m": 30
+  },
+  "line": [
+    {
+      "lat": 47.3981,
+      "lon": 8.5448
+    },
+    {
+      "lat": 47.3984,
+      "lon": 8.5456
+    },
+    {
+      "lat": 47.3988,
+      "lon": 8.5466
+    }
+  ],
+  "offset_m": 5,
+  "height_above_line_m": 15
+}

@@ -10,7 +10,7 @@
 | WAVE-05 ui-components | passed | gate ok 2026-10-15 @051191b (r2) |
 | WAVE-06 integration | passed | gate ok 2026-10-15 @447a4c0 |
 | WAVE-07 e2e-deploy-release | blocked-human | HUMAN-02 (Vercel deploy) verification failed, docs/HUMAN-02-vercel-deploy.md, exit 1: DEMO_URL unset (steps 1-7 not done/exported); deploy, export DEMO_URL, rerun WAVE-07 |
-| WAVE-08 engine-foundation | planned | spike done 2026-12-14 (engine/, parity 100/100 native/WASM/Python) |
+| WAVE-08 engine-foundation | passed | gate ok 2026-12-23, two review rounds plus three small fixes checked by gate rerun only; GitHub CI and e2e not run |
 | WAVE-09 pattern-compilers | planned | — |
 | WAVE-10 world-data | planned | — |
 | WAVE-11 llm-spec-export | planned | — |
@@ -38,6 +38,8 @@
 | 2026-10-15 | WAVE-07-e2e-deploy-release.md | blocked-human | HUMAN-02 (Vercel deploy) verification failed.   - Doc: docs/HUMAN-02-vercel-deploy.md   - Command (run from P3-droneos-mission-copilot): test -n "$DEMO_URL" && curl -fsS "$DEMO_URL/api/plan" | grep -q '"live_available"' && curl -fsS -o /dev/null "$DEMO_URL/replays/north-roof/manifest.json"   - Exit code: 1   - Output: none. DEMO_URL is unset in this shell, so the first test fails and curl never runs.   - Cause: HUMAN-02 steps 1-7 (Vercel deploy, export DEMO_URL, GitHub variable) are not done or not exported to this shell.   - Next: deploy on Vercel, export DEMO_URL=https://<project>.vercel.app in your shell profile, rerun the command, then rerun WAVE-07. |
 
 ## Log
+
+- 2026-12-23: WAVE-08 built by Sonnet agents on `claude/vibrant-dirac-wkuxvk`; see HANDOFF-08-wave.md. Home legs are now checked for terrain clearance.
 
 - 2026-12-14: platform expansion designed (PLAN-10…13, INTERFACE-01, RESEARCH-04, WAVE-08…18). Rust engine spike committed in `engine/`. Start the loop with `{from: 8}` because WAVE-07 is blocked on HUMAN-02.
 - 2026-12-14: owner decided DroneOS and NeuroGenesis stay separate applications (NeuroGenesis DD-18). INTERFACE-01 0.2.0 is DroneOS-only; DroneOS is not NeuroGenesis R3 and never counts toward K2. Open: who trains the E4 learned arm (PLAN-10 §9 Q5).
