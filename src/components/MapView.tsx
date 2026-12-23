@@ -170,9 +170,15 @@ export function MapView(props: MapViewProps) {
 
   // Terrain hillshade and buildings, under the mission overlays.
   useEffect(() => {
-    const id = props.siteId;
-    if (!ready || !id) return;
+    if (!ready) return;
     const { map } = ready;
+    // The previous site goes first; removing a source drops its attribution.
+    for (const layer of siteLayers()) {
+      if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+      if (map.getSource(layer.id)) map.removeSource(layer.id);
+    }
+    const id = props.siteId;
+    if (!id) return;
     let cancelled = false;
     (async () => {
       const read = fetchSiteFile();
@@ -240,6 +246,21 @@ export function MapView(props: MapViewProps) {
       for (const m of markers) m.remove();
     };
   }, [ready, home, geofence, noFly, props.area, editableArea, path, bad, pois]);
+
+  // Keep the whole route in view: a violating waypoint can leave the geofence.
+  useEffect(() => {
+    if (!ready) return;
+    const bounds = boundsOf([geofence, area.current, path]);
+    if (!bounds) return;
+    const [[south, west], [north, east]] = bounds;
+    ready.map.fitBounds(
+      [
+        [west, south],
+        [east, north],
+      ],
+      { padding: 24, animate: false },
+    );
+  }, [ready, geofence, path]);
 
   const droneMarker = useRef<Marker | null>(null);
   useEffect(() => {

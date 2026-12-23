@@ -46,9 +46,9 @@ function makeLabel(text: string, color: string): Sprite {
     g.textBaseline = "middle";
     g.lineWidth = 6;
     g.strokeStyle = TOKENS.bg;
-    g.strokeText(text, 256, 32);
+    g.strokeText(text, 256, 32, 500);
     g.fillStyle = color;
-    g.fillText(text, 256, 32);
+    g.fillText(text, 256, 32, 500);
   }
   const sprite = new Sprite(
     new SpriteMaterial({

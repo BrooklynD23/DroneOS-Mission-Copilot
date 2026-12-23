@@ -18,6 +18,7 @@ import {
   placeDrones,
   poseAttribute,
 } from "./scene";
+import { TOKENS } from "./tokens";
 
 const geofence = [
   { lat: 47, lon: 8 },
@@ -125,6 +126,41 @@ describe("buildObjects", () => {
     );
     expect(g.getObjectByName("markers")).toBeUndefined();
     expect(g.getObjectByName("buildings")).toBeUndefined();
+  });
+});
+
+describe("zone labels", () => {
+  const two = {
+    ...input,
+    site: null,
+    noFly: [
+      { name: "Parking lot", ring: geofence },
+      { name: "Crane", ring: geofence },
+    ],
+  };
+  it("names the fence, every no-fly zone and the area at a place each", () => {
+    const { zones } = describeScene(two);
+    expect(zones.map((z) => z.text)).toEqual([
+      "FENCE",
+      "NO-FLY: Parking lot",
+      "NO-FLY: Crane",
+      "AREA",
+    ]);
+    // Fence north, area south: coincident rings must not stack their labels.
+    const y = (text: string) =>
+      zones.find((z) => z.text === text)?.position[1] ?? Number.NaN;
+    expect(y("FENCE")).toBeGreaterThan(y("NO-FLY: Crane"));
+    expect(y("AREA")).toBeLessThan(y("NO-FLY: Crane"));
+  });
+  it("draws them with makeLabel in the zone's colour", () => {
+    const makeLabel = vi.fn(() => new Sprite());
+    buildObjects(describeScene({ ...two, waypoints: [] }), { makeLabel });
+    expect(makeLabel.mock.calls).toEqual([
+      ["FENCE", TOKENS.fence],
+      ["NO-FLY: Parking lot", TOKENS.nofly],
+      ["NO-FLY: Crane", TOKENS.nofly],
+      ["AREA", TOKENS.area],
+    ]);
   });
 });
 

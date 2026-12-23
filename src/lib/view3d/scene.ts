@@ -52,7 +52,7 @@ export type SceneInput = {
   site: LoadedSite | null;
   home: LatLon;
   geofence: Ring;
-  noFly: readonly { ring: Ring }[];
+  noFly: readonly { name: string; ring: Ring }[];
   area?: Ring;
   waypoints: readonly RouteWaypoint[];
   violations: readonly Violation[];
@@ -60,6 +60,11 @@ export type SceneInput = {
   layerId?: string;
 };
 export type OutlineKind = "fence" | "nofly" | "area";
+export type ZoneLabel = {
+  kind: OutlineKind;
+  text: string;
+  position: [number, number, number];
+};
 export type SceneData = {
   frame: Frame;
   terrain: MeshData;
@@ -68,6 +73,8 @@ export type SceneData = {
   buildings: MeshData;
   route: RouteData;
   outlines: { kind: OutlineKind; positions: Float32Array }[];
+  /** Text for each outline: a zone is never identified by colour alone. */
+  zones: ZoneLabel[];
 };
 
 const MAX_LABELS = 20;
@@ -92,16 +99,38 @@ function groundGrid(input: SceneInput): Grid {
   );
 }
 
+/**
+ * Label spots: the fence on its northern edge, the area on its southern edge,
+ * a no-fly zone in its middle, so nested rings do not stack their text.
+ */
+function labelSpot(kind: OutlineKind, ring: Ring): LatLon {
+  const mean = (points: readonly LatLon[]): LatLon => ({
+    lat: points.reduce((sum, p) => sum + p.lat, 0) / points.length,
+    lon: points.reduce((sum, p) => sum + p.lon, 0) / points.length,
+  });
+  if (kind === "nofly") return mean(ring);
+  const edges = ring.map((a, i) => mean([a, ring[(i + 1) % ring.length] ?? a]));
+  const north = kind === "fence" ? 1 : -1;
+  return edges.reduce((best, p) => (north * (p.lat - best.lat) > 0 ? p : best));
+}
+
 export function describeScene(input: SceneInput): SceneData {
   const { site } = input;
   const grid = groundGrid(input);
   const frame = makeFrame(input.home, grid);
   const layer = site?.site.display?.find((l) => l.id === input.layerId);
   const drape = layer ? buildDrape(grid, frame, layer.bounds) : null;
-  const outline = (kind: OutlineKind, ring: Ring) => ({
-    kind,
-    positions: buildOutline(ring, frame, grid),
-  });
+  const rings: { kind: OutlineKind; text: string; ring: Ring }[] = [
+    { kind: "fence", text: "FENCE", ring: input.geofence },
+    ...input.noFly.map((z) => ({
+      kind: "nofly" as const,
+      text: `NO-FLY: ${z.name}`,
+      ring: z.ring,
+    })),
+    ...(input.area
+      ? [{ kind: "area" as const, text: "AREA", ring: input.area }]
+      : []),
+  ];
   return {
     frame,
     terrain: buildTerrainMesh(grid, frame),
@@ -115,11 +144,15 @@ export function describeScene(input: SceneInput): SceneData {
         : null,
     buildings: buildBuildings(site?.buildings ?? [], frame),
     route: buildRoute(input.waypoints, input.violations, frame, grid),
-    outlines: [
-      outline("fence", input.geofence),
-      ...input.noFly.map((z) => outline("nofly", z.ring)),
-      ...(input.area ? [outline("area", input.area)] : []),
-    ],
+    outlines: rings.map(({ kind, ring }) => ({
+      kind,
+      positions: buildOutline(ring, frame, grid),
+    })),
+    zones: rings.map(({ kind, text, ring }) => {
+      const at = labelSpot(kind, ring);
+      const z = elevationAt(grid, at) - frame.ground0 + 6;
+      return { kind, text, position: [...frame.xy(at), z] };
+    }),
   };
 }
 
@@ -243,6 +276,12 @@ export function buildObjects(
   }
   for (const o of data.outlines) {
     group.add(lines(`outline:${o.kind}`, o.positions, TOKENS[o.kind]));
+  }
+  for (const zone of data.zones) {
+    const label = options.makeLabel?.(zone.text, TOKENS[zone.kind]);
+    if (!label) continue;
+    label.position.set(...zone.position);
+    group.add(label);
   }
 
   const { ribbon, curtains, drops, markers } = data.route;
