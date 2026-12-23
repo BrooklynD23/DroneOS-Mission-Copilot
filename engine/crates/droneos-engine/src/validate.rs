@@ -491,8 +491,10 @@ fn terrain_checks(
 }
 
 /// Sorted fractions of a leg to sample: every `TERRAIN_SAMPLE_M`, every grid line,
-/// and the highest or lowest point of clearance and ground in between (both are
-/// quadratics there), so the extremes are exact however fine the DEM.
+/// the highest or lowest point of clearance and ground in between (both are
+/// quadratics there), so the extremes are exact however fine the DEM, and both
+/// sides of where the ground passes `CLIMB_OUT_RISE_M`, so the take-off excuse
+/// ends there and not at the next sample.
 fn sample_fractions(
     t: &Terrain,
     a: LatLon,
@@ -513,6 +515,20 @@ fn sample_fractions(
             if curve.abs() > 1e-9 && u > 0.0 && u < 1.0 {
                 extrema.push(w[0] + (w[1] - w[0]) * u);
             }
+        }
+        // ground = p0.2 + slope*u + curve*u^2 over this window
+        let slope = 4.0 * pm.2 - 3.0 * p0.2 - p1.2;
+        let curve = 2.0 * (p0.2 + p1.2 - 2.0 * pm.2);
+        let over = p0.2 - CLIMB_OUT_RISE_M;
+        let roots = if curve.abs() > 1e-9 {
+            let d = (slope * slope - 4.0 * curve * over).sqrt(); // NaN: no crossing
+            [(-slope - d) / (2.0 * curve), (-slope + d) / (2.0 * curve)]
+        } else {
+            [-over / slope; 2]
+        };
+        for u in roots.into_iter().filter(|u| (0.0..=1.0).contains(u)) {
+            let f = w[0] + (w[1] - w[0]) * u;
+            extrema.extend([(f - 1e-6).max(0.0), (f + 1e-6).min(1.0)]);
         }
     }
     fs.extend(extrema);

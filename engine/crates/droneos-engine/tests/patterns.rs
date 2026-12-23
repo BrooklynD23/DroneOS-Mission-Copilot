@@ -303,47 +303,6 @@ fn area_survey_never_ignores_options_silently() {
     assert!(e.contains("agl"), "{e}");
 }
 
-/// The shared examples written by T08.2; WAVE-09 T09.1 removes the `ignore`s.
-macro_rules! fixture_tests {
-    ($($name:ident),*) => {$(
-        #[test]
-        #[ignore = "shared fixture from T08.2; un-ignored in WAVE-09 T09.1"]
-        fn $name() {
-            let path = concat!(
-                env!("CARGO_MANIFEST_DIR"), "/../../fixtures/specs/", stringify!($name), ".json"
-            );
-            let raw = std::fs::read_to_string(path).expect(path);
-            let v: Value = serde_json::from_str(&raw).unwrap();
-            assert_eq!(parse(&v).unwrap().pattern(), stringify!($name));
-        }
-    )*};
-}
-
-mod fixtures {
-    use super::*;
-    fixture_tests!(
-        area_survey,
-        double_grid,
-        oblique,
-        orbit,
-        structure_scan,
-        facade_scan,
-        perimeter,
-        panorama,
-        viewpoint_3d,
-        poi_inspection,
-        corridor_scan,
-        line_follow,
-        expanding_square,
-        sector_search,
-        parallel_track,
-        creeping_line,
-        spray_swath,
-        patrol_loop,
-        waypoints
-    );
-}
-
 #[test]
 fn camera_is_only_required_by_the_contract_for_gsd_altitude() {
     for name in ["area_survey", "double_grid", "oblique"] {

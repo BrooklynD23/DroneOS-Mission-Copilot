@@ -19,7 +19,7 @@ Shared ground (in place): P1–P5 are in `engine/crates/droneos-engine/tests/com
   4. Un-ignore the WAVE-08 fixture tests (move them into `tests/spec_fixtures.rs`).
   5. `export-compiled-fixtures.ts` compiles every implemented pattern's spec fixture and writes `engine/fixtures/compiled/<pattern>.json`; Python test runs the oracle on each.
 - Tests: zod schema of `CompiledMission` accepts every engine output; a Rust↔zod drift test (every `engine/fixtures/specs/*.json` round-trips through Rust unchanged and parses in zod); worker API tested with a fake `Worker` (pure message handler extracted to `worker-handler.ts`).
-- Acceptance: `pnpm vitest run src/lib/engine`, `(cd engine && cargo test --test spec_fixtures)`, `uv run --project sim pytest -q sim/tests/test_compiled_routes.py`
+- Acceptance: `pnpm vitest run src/lib/engine`, `(cd engine && cargo test --test spec_fixtures)`, `uv run --project sim pytest -q sim/tests/test_compiled_routes.py --no-cov`
 
 ### T09.2 — Area family: `area_survey` hardening, `double_grid`, `oblique`
 - Files: `engine/crates/droneos-engine/src/patterns/{area_survey,double_grid,oblique}.rs`, `engine/crates/droneos-engine/src/patterns/decompose.rs`, `engine/crates/droneos-engine/tests/{area_survey,double_grid,oblique}.rs`
@@ -52,5 +52,5 @@ Shared ground (in place): P1–P5 are in `engine/crates/droneos-engine/tests/com
 - Acceptance: `(cd engine && cargo test --test split)`
 
 ## Wave gate
-- Commands: common gate core (PLAN-13) `&& bash scripts/build-engine.sh && git diff --exit-code src/lib/engine/pkg && pnpm exec tsx scripts/export-compiled-fixtures.ts && git diff --exit-code engine/fixtures/compiled && uv run --project sim pytest -q sim/tests/test_compiled_routes.py`
+- Commands: common gate core (PLAN-13) `&& bash scripts/build-engine.sh && git diff --exit-code src/lib/engine/pkg && pnpm exec tsx scripts/export-compiled-fixtures.ts && git diff --exit-code engine/fixtures/compiled && uv run --project sim pytest -q sim/tests/test_compiled_routes.py --no-cov`
 - Review focus: every pattern meets P1–P6; no compiler emits a route that the validator flags without also emitting a warning; engine output re-parsed by zod on the TS side; no `unwrap()` on user input paths.

@@ -1,0 +1,192 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import demo from "@/data/scenarios/north-roof.json";
+import { CompiledMission } from "@/lib/schema/mission-v2";
+import { MissionSpec, PATTERNS } from "@/lib/schema/spec";
+import { createClient, type WorkerLike } from "./client";
+import type { CompileInput } from "./index";
+import { compile, validate } from "./server";
+import { handleRequest, type WorkerResponse } from "./worker-handler";
+
+const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+const specs = readdirSync("engine/fixtures/specs").map((file) => ({
+  name: file.replace(".json", ""),
+  raw: json(`engine/fixtures/specs/${file}`),
+}));
+const UNIMPLEMENTED = [
+  "facade_scan",
+  "structure_scan",
+  "viewpoint_3d",
+  "waypoints",
+];
+const implemented = specs.filter((s) => !UNIMPLEMENTED.includes(s.name));
+const site = (name: string) =>
+  json(`engine/fixtures/compiled/sites/${name}.json`);
+const input = (raw: unknown, on = "flat"): CompileInput => ({
+  ...site(on),
+  spec: raw as CompileInput["spec"],
+});
+
+describe("Rust <-> zod drift", () => {
+  it("covers every pattern", () => {
+    expect(specs.map((s) => s.name).sort()).toEqual([...PATTERNS].sort());
+  });
+
+  it.each(implemented)("$name compiles and matches zod", ({ name, raw }) => {
+    const out = compile(input(MissionSpec.parse(raw)));
+    expect(CompiledMission.parse(out).pattern).toBe(name);
+  });
+
+  // A spec Rust could not read would fail with "invalid input" instead.
+  it.each(specs.filter((s) => UNIMPLEMENTED.includes(s.name)))(
+    "$name is read by Rust but has no compiler yet",
+    ({ name, raw }) => {
+      expect(() => compile(input(MissionSpec.parse(raw)))).toThrow(
+        `pattern ${name} not implemented yet`,
+      );
+    },
+  );
+
+  it.each(
+    implemented.flatMap((s) => [
+      { ...s, on: "flat", file: s.name },
+      { ...s, on: "hill", file: `${s.name}.hill` },
+    ]),
+  )("committed compiled/$file.json is current", ({ raw, on, file }) => {
+    expect(compile(input(raw, on))).toEqual(
+      json(`engine/fixtures/compiled/${file}.json`),
+    );
+  });
+});
+
+describe("server", () => {
+  const orbit = specs.find((s) => s.name === "orbit")?.raw;
+  const mission = {
+    mission_id: "m",
+    speed_mps: 5,
+    waypoints: [
+      {
+        id: "wp1",
+        lat: demo.home.lat,
+        lon: demo.home.lon,
+        alt_m: 500,
+        action: "none" as const,
+        hold_s: 0,
+      },
+    ],
+    notes: [],
+  };
+  const where = { home: demo.home, constraints: demo.constraints };
+
+  it("splits by battery into flights that zod accepts", () => {
+    const out = compile({
+      ...input({ ...orbit, laps: 5, modifiers: { split_by_battery: true } }),
+      limits: {
+        battery: { battery_wh: 15, cruise_power_w: 350, reserve_pct: 25 },
+      },
+    });
+    expect(out.flights?.length).toBeGreaterThan(1);
+  });
+
+  it("validates a mission", () => {
+    const out = validate({ mission, site: where });
+    expect(out.violations.map((v) => v.code)).toContain("ceiling");
+  });
+
+  it("returns the terrain codes of a 2.5D validation", () => {
+    const out = validate({
+      mission,
+      site: where,
+      terrain: { kind: "flat", elev_m: 0 },
+      agl: { min_agl_m: 10, max_agl_m: 120 },
+    });
+    expect(out.violations.map((v) => v.code)).toContain("agl_ceiling");
+  });
+
+  it("rejects input that breaks the contract before the engine sees it", () => {
+    expect(() => compile({ ...input(orbit), extra: 1 } as never)).toThrow(
+      /extra/,
+    );
+    expect(() => validate({ mission } as never)).toThrow(/site/);
+  });
+});
+
+describe("worker handler", () => {
+  const binding = {
+    compileMission: vi.fn(() => "{}"),
+    validateMission: () => {
+      throw new Error("boom");
+    },
+  };
+  const orbit = specs.find((s) => s.name === "orbit")?.raw;
+
+  it("re-parses the engine output", () => {
+    const res = handleRequest(binding, {
+      id: 1,
+      op: "compile",
+      input: input(orbit),
+    });
+    expect(res).toMatchObject({ id: 1, ok: false });
+    expect(binding.compileMission).toHaveBeenCalledOnce();
+  });
+
+  it("turns a thrown error into a reply", () => {
+    const res = handleRequest(binding, {
+      id: 2,
+      op: "validate",
+      input: { mission: {}, site: {} } as never,
+    });
+    expect(res).toMatchObject({ id: 2, ok: false });
+  });
+
+  it("replies with the result", () => {
+    const out = compile(input(orbit));
+    const res = handleRequest(
+      { ...binding, compileMission: () => JSON.stringify(out) },
+      { id: 3, op: "compile", input: input(orbit) },
+    );
+    expect(res).toEqual({ id: 3, ok: true, result: out });
+  });
+});
+
+describe("client", () => {
+  function fake() {
+    const sent: { id: number }[] = [];
+    const worker: WorkerLike = {
+      postMessage: (m) => sent.push(m as { id: number }),
+      onmessage: null,
+      onerror: null,
+      terminate: vi.fn(),
+    };
+    const reply = (data: WorkerResponse) =>
+      worker.onmessage?.({ data } as MessageEvent<WorkerResponse>);
+    return { worker, sent, reply };
+  }
+  const some = input(specs[0]?.raw);
+
+  it("matches replies to requests by id, in any order", async () => {
+    const { worker, sent, reply } = fake();
+    const client = createClient(worker);
+    const a = client.compile(some);
+    const b = client.validate({} as never);
+    expect(new Set(sent.map((m) => m.id)).size).toBe(2);
+    reply({ id: sent[1]?.id as number, ok: false, error: "bad" });
+    reply({ id: sent[0]?.id as number, ok: true, result: "A" });
+    reply({ id: 999, ok: true, result: "stray" });
+    await expect(a).resolves.toBe("A");
+    await expect(b).rejects.toThrow("bad");
+  });
+
+  it("rejects everything pending when the worker fails or is closed", async () => {
+    const { worker } = fake();
+    const client = createClient(worker);
+    const a = client.compile(some);
+    worker.onerror?.({ message: "no wasm" } as ErrorEvent);
+    await expect(a).rejects.toThrow("no wasm");
+    const b = client.compile(some);
+    client.close();
+    await expect(b).rejects.toThrow("closed");
+    await expect(client.compile(some)).rejects.toThrow("closed");
+    expect(worker.terminate).toHaveBeenCalled();
+  });
+});

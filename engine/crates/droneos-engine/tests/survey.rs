@@ -208,7 +208,9 @@ fn terrain_follow_holds_agl_over_a_hill_but_the_return_leg_does_not() {
             (ViolationCode::TerrainClearance, Some(c.waypoints.len()))
         ]
     );
-    assert!(r.violations[0].measured.unwrap() > 0.8 * 0.8 * c.meta["agl_m"]);
+    // lowest where the excuse ends, with the ground CLIMB_OUT_RISE_M up
+    let out = r.violations[0].measured.unwrap() / c.meta["agl_m"];
+    assert!((0.6..0.8).contains(&out), "{out}");
     assert!(r.violations[1].measured.unwrap() < 0.0);
 }
 
