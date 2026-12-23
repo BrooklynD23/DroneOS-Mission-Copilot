@@ -59,5 +59,8 @@
       "radius_m": 15
     }
   ],
-  "preset_requests": ["Inspect the north roof, stay below 40 m"]
+  "preset_requests": [
+    "Inspect the north roof, stay below 40 m",
+    "Map the field north of home at 2 cm"
+  ]
 }

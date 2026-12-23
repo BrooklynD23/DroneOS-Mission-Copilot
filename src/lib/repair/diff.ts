@@ -4,7 +4,9 @@ import type { RepairDiff, ValidationResult } from "../schema/validation";
 type Change = RepairDiff["changes"][number];
 
 /** Changes matched by waypoint id; order: before's waypoints, then added. */
-export function diffMissions(before: Mission, after: Mission): Change[] {
+type Route = Pick<Mission, "waypoints">;
+
+export function diffMissions(before: Route, after: Route): Change[] {
   const next = new Map(after.waypoints.map((w) => [w.id, w]));
   const prev = new Map(before.waypoints.map((w) => [w.id, w]));
   const changes: Change[] = [];
@@ -30,8 +32,8 @@ export function diffMissions(before: Mission, after: Mission): Change[] {
 export function buildRepairDiff(
   source: RepairDiff["source"],
   round: RepairDiff["round"],
-  before: Mission,
-  after: Mission,
+  before: Route,
+  after: Route,
   beforeValidation: ValidationResult,
   afterValidation: ValidationResult,
 ): RepairDiff {

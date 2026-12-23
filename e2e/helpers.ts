@@ -18,6 +18,7 @@ export async function blockTiles(page: Page): Promise<void> {
   }
   // default OSM tiles (tile.openstreetmap.org/z/x/y.png)
   await page.route("**://*.tile.openstreetmap.org/**", fulfill);
+  await page.route("**://tile.openstreetmap.org/**", fulfill);
 }
 
 /** Fails the test on any console error or uncaught page error. */

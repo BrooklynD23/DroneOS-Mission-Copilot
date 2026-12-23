@@ -6,7 +6,7 @@ const tileHost = process.env.NEXT_PUBLIC_TILE_URL
 
 const csp = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: https://tile.openstreetmap.org${tileHost ? ` ${tileHost}` : ""}`,
   "connect-src 'self'",

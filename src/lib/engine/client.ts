@@ -1,11 +1,18 @@
 // The engine in the browser: the same API as server.ts, run in a Web Worker.
+
+import type { Compiled } from "@/lib/repair/compile-core";
 import type {
   CompiledMission,
   CompileInput,
   EngineValidationResult,
   ValidateInput,
 } from "./index";
-import type { WorkerRequest, WorkerResponse } from "./worker-handler";
+import type {
+  ExportFormat,
+  SpecInput,
+  WorkerRequest,
+  WorkerResponse,
+} from "./worker-handler";
 
 /** The part of `Worker` the client uses, so tests can fake it. */
 export interface WorkerLike {
@@ -40,8 +47,13 @@ export function createClient(worker: WorkerLike) {
   worker.onerror = (e: ErrorEvent) =>
     failAll(e.message || "engine worker died");
 
-  // The worker has already zod-parsed the result (worker-handler.ts).
-  const call = <T>(request: Omit<WorkerRequest, "id">) =>
+  // The worker has already zod-parsed compile and validate results.
+  type Body = WorkerRequest extends infer R
+    ? R extends WorkerRequest
+      ? Omit<R, "id">
+      : never
+    : never;
+  const call = <T>(request: Body) =>
     new Promise<T>((resolve, reject) => {
       if (closed) return reject(new Error("engine worker is closed"));
       const id = ++lastId;
@@ -53,7 +65,11 @@ export function createClient(worker: WorkerLike) {
     compile: (input: CompileInput) =>
       call<CompiledMission>({ op: "compile", input }),
     validate: (input: ValidateInput) =>
-      call<EngineValidationResult>({ op: "validate", input } as never),
+      call<EngineValidationResult>({ op: "validate", input }),
+    /** Compile a spec and check it as the server does, site pack included. */
+    spec: (input: SpecInput) => call<Compiled>({ op: "spec", input }),
+    exportFile: (input: unknown, format: ExportFormat) =>
+      call<Uint8Array<ArrayBuffer>>({ op: "export", input, format }),
     close() {
       closed = true;
       worker.terminate();

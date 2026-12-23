@@ -1,10 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import demo from "@/data/scenarios/north-roof.json";
+import { compileSpec } from "@/lib/repair/compile";
+import { getScenario } from "@/lib/scenarios";
 import { CompiledMission } from "@/lib/schema/mission-v2";
 import { MissionSpec, PATTERNS } from "@/lib/schema/spec";
+import { loadScenarioSite } from "@/lib/sites";
+import { exportInput } from "@/lib/ui/spec-form";
 import { createClient, type WorkerLike } from "./client";
-import type { CompileInput } from "./index";
+import { type CompileInput, checkObstaclesWith } from "./index";
 import { compile, validate } from "./server";
 import { handleRequest, type WorkerResponse } from "./worker-handler";
 
@@ -190,6 +194,67 @@ describe("worker handler", () => {
       { id: 3, op: "compile", input: input(orbit) },
     );
     expect(res).toEqual({ id: 3, ok: true, result: out });
+  });
+});
+
+describe("worker handler: spec and export", () => {
+  const load = async () => {
+    const { engineOf } = await import("./index");
+    const wasm = await import("./pkg/droneos_engine_wasm");
+    wasm.initSync({
+      module: readFileSync("src/lib/engine/pkg/droneos_engine_wasm_bg.wasm"),
+    });
+    return { engineOf, wasm };
+  };
+  const spec = MissionSpec.parse(specs.find((s) => s.name === "orbit")?.raw);
+
+  it("judges a spec exactly as the server does, site pack included", async () => {
+    const { wasm } = await load();
+    const scenario = getScenario("north-roof");
+    if (!scenario) throw new Error("no scenario");
+    const pack = await loadScenarioSite(scenario);
+    const res = handleRequest(wasm, {
+      id: 1,
+      op: "spec",
+      input: { spec, scenario, site: pack },
+    });
+    expect(res).toEqual({
+      id: 1,
+      ok: true,
+      result: compileSpec(spec, scenario, pack),
+    });
+  });
+
+  it("exports a file, and says so when the build cannot", async () => {
+    const { wasm } = await load();
+    const scenario = getScenario("north-roof");
+    if (!scenario) throw new Error("no scenario");
+    const compiled = compile(input(spec));
+    const request = {
+      id: 2,
+      op: "export" as const,
+      format: "qgc" as const,
+      input: exportInput(scenario, undefined, compiled, spec.speed_mps),
+    };
+    const res = handleRequest(wasm, request);
+    if (!res.ok) throw new Error(res.error);
+    const text = new TextDecoder().decode(res.result as Uint8Array);
+    expect(JSON.parse(text).notes).toContain("Not validated for flight.");
+    expect(
+      handleRequest(
+        { compileMission: String, validateMission: String },
+        request,
+      ),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("refuses to check obstacles without the export", () => {
+    expect(() =>
+      checkObstaclesWith(
+        { compileMission: String, validateMission: String },
+        {} as never,
+      ),
+    ).toThrow("checkObstacles");
   });
 });
 

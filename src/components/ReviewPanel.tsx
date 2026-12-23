@@ -1,13 +1,15 @@
 "use client";
 
-import type { Mission } from "@/lib/schema/mission";
+import type { Waypoint } from "@/lib/schema/mission";
 import type { RepairDiff, ValidationResult } from "@/lib/schema/validation";
 import { ConstraintBadges } from "./ConstraintBadges";
 import { DiffView } from "./DiffView";
 import styles from "./ReviewPanel.module.css";
 
 export type ReviewPanelProps = {
-  mission: Mission;
+  waypoints: readonly Waypoint[];
+  /** Why this route cannot be approved even without violations. */
+  blocker?: string;
   validation: ValidationResult;
   diffs: readonly RepairDiff[];
   round: number;
@@ -20,12 +22,13 @@ export type ReviewPanelProps = {
 };
 
 export function ReviewPanel(p: ReviewPanelProps) {
-  const blocked = !p.validation.ok;
+  const invalid = !p.validation.ok;
+  const blocked = invalid || !!p.blocker;
   return (
     <section className={styles.panel} aria-label="Mission review">
       <ConstraintBadges validation={p.validation} />
       <table className={styles.wps}>
-        <caption>Waypoints ({p.mission.waypoints.length})</caption>
+        <caption>Waypoints ({p.waypoints.length})</caption>
         <thead>
           <tr>
             <th scope="col">ID</th>
@@ -36,7 +39,7 @@ export function ReviewPanel(p: ReviewPanelProps) {
           </tr>
         </thead>
         <tbody>
-          {p.mission.waypoints.map((w) => (
+          {p.waypoints.map((w) => (
             <tr key={w.id}>
               <th scope="row">{w.id}</th>
               <td>{w.lat.toFixed(5)}</td>
@@ -70,8 +73,10 @@ export function ReviewPanel(p: ReviewPanelProps) {
       </div>
       {blocked && (
         <p id="approve-reason" className={styles.reason}>
-          Approve disabled: {p.validation.violations.length} violation(s) must
-          be fixed first.
+          Approve disabled:{" "}
+          {invalid
+            ? `${p.validation.violations.length} violation(s) must be fixed first.`
+            : p.blocker}
         </p>
       )}
     </section>

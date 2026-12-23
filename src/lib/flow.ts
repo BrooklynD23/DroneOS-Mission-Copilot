@@ -1,5 +1,6 @@
 import type { Ring } from "./schema/geo";
 import type { Mission } from "./schema/mission";
+import type { CompiledMission } from "./schema/mission-v2";
 import type { MissionSpec } from "./schema/spec";
 import type { RepairDiff, ValidationResult } from "./schema/validation";
 
@@ -15,6 +16,12 @@ export type FlowError = { code: string; message: string };
 
 type Source = "spec" | "raw";
 type Origin = { source?: Source; spec?: MissionSpec };
+/** A spec route may have no `mission`: split, too long or too fast. */
+type Route = Origin & {
+  mission?: Mission;
+  compiled?: CompiledMission;
+  validation: ValidationResult;
+};
 
 export type FlowState = {
   phase: Phase;
@@ -22,7 +29,11 @@ export type FlowState = {
   request: string;
   area?: Ring;
   mission?: Mission;
+  compiled?: CompiledMission;
   validation?: ValidationResult;
+  /** The route no longer matches `spec`: it is compiling, or did not compile. */
+  stale?: boolean;
+  editError?: string;
   /** How the route was made; `spec` is set only for `source: "spec"`. */
   source?: Source;
   spec?: MissionSpec;
@@ -31,22 +42,17 @@ export type FlowState = {
   error?: FlowError;
 };
 
-type Fix = Origin & {
-  mission: Mission;
-  validation: ValidationResult;
-  diff: RepairDiff;
-};
+type Fix = Route & { diff: RepairDiff };
 
 export type FlowEvent =
   | { type: "SELECT_SCENARIO"; scenarioId: string }
   | { type: "SET_REQUEST"; request: string }
   | { type: "SET_AREA"; area: Ring | undefined }
   | { type: "PLAN_START" }
-  | ({
-      type: "PLAN_OK";
-      mission: Mission;
-      validation: ValidationResult;
-    } & Origin)
+  | ({ type: "PLAN_OK" } & Route)
+  | { type: "EDIT_SPEC"; spec: MissionSpec }
+  | ({ type: "EDIT_OK"; spec: MissionSpec } & Route)
+  | { type: "EDIT_FAIL"; spec: MissionSpec; message: string }
   | { type: "FAIL"; error: FlowError }
   | { type: "REPAIR_START" }
   | ({ type: "REPAIR_OK" } & Fix)
@@ -89,14 +95,38 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
         ...s,
         phase: "review",
         mission: e.mission,
+        compiled: e.compiled,
         validation: e.validation,
         source: e.source,
         spec: e.spec,
         error: undefined,
       };
+    case "EDIT_SPEC":
+      if (s.phase !== "review") return s;
+      return {
+        ...s,
+        spec: e.spec,
+        stale: true,
+        editError: undefined,
+        error: undefined,
+        diffs: [],
+      };
+    // Results for anything but the newest spec are dropped.
+    case "EDIT_OK":
+      if (s.phase !== "review" || e.spec !== s.spec) return s;
+      return {
+        ...s,
+        mission: e.mission,
+        compiled: e.compiled,
+        validation: e.validation,
+        stale: false,
+      };
+    case "EDIT_FAIL":
+      if (s.phase !== "review" || e.spec !== s.spec) return s;
+      return { ...s, editError: e.message };
     case "FAIL":
       if (s.phase !== "planning" && s.phase !== "repairing") return s;
-      return { ...s, phase: s.mission ? "review" : "idle", error: e.error };
+      return { ...s, phase: s.validation ? "review" : "idle", error: e.error };
     case "REPAIR_START":
       if (
         s.phase !== "review" ||
@@ -123,6 +153,8 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
     case "APPROVE":
       if (
         s.phase !== "review" ||
+        !s.mission ||
+        s.stale ||
         !s.validation?.ok ||
         s.validation.violations.length > 0
       )
@@ -140,9 +172,12 @@ function applyFix(s: FlowState, e: Fix): FlowState {
     ...s,
     phase: "review",
     mission: e.mission,
+    compiled: e.compiled,
     validation: e.validation,
     source: e.source,
     spec: e.spec,
+    stale: false,
+    editError: undefined,
     diffs: [...s.diffs, e.diff],
     error: undefined,
   };

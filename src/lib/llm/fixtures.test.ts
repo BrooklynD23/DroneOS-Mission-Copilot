@@ -36,7 +36,10 @@ describe("fixtures", () => {
   for (const [id, list] of Object.entries(sets)) {
     it(`${id}: parse, keys, presets`, () => {
       const s = getScenario(id);
-      expect(list.map((f) => f.request)).toEqual(s?.preset_requests);
+      // Later presets may have only a spec (plan-v2) fixture.
+      expect(s?.preset_requests.slice(0, list.length)).toEqual(
+        list.map((f) => f.request),
+      );
       for (const f of list) {
         expect(f.key).toBe(replayKey(id, f.request));
         Mission.parse(f.plan);

@@ -3,6 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { getHealth, postPlan } from "@/lib/api-client";
+import { startEngine } from "@/lib/engine/client";
+import type { ExportFormat } from "@/lib/engine/worker-handler";
 import {
   canAutoFix,
   type FlowEvent,
@@ -22,12 +24,22 @@ import {
 import { synthReplay } from "@/lib/replay/synth";
 import { buildReport } from "@/lib/report/report";
 import type { Scenario } from "@/lib/schema/scenario";
+import type { MissionSpec } from "@/lib/schema/spec";
+import { type LoadedSite, loadScenarioSite } from "@/lib/sites";
+import {
+  exportFileName,
+  exportInput,
+  replayBlocker,
+  routeOf,
+} from "@/lib/ui/spec-form";
+import { ExportBar } from "./ExportBar";
 import styles from "./MissionApp.module.css";
 import { ModeBanner } from "./ModeBanner";
 import { PlanPanel } from "./PlanPanel";
 import { ReplayPlayer } from "./ReplayPlayer";
 import { ReportPanel } from "./ReportPanel";
 import { ReviewPanel } from "./ReviewPanel";
+import { SpecPanel } from "./SpecPanel";
 
 const MapView = dynamic(() => import("./MapView").then((m) => m.MapView), {
   ssr: false,
@@ -76,6 +88,25 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const [speed, setSpeed] = useState<Speed>(1);
   const tRef = useRef(0);
 
+  const [exportError, setExportError] = useState<string | null>(null);
+  const engineRef = useRef<ReturnType<typeof startEngine> | null>(null);
+  useEffect(() => () => engineRef.current?.close(), []);
+  const engine = () => {
+    engineRef.current ??= startEngine();
+    return engineRef.current;
+  };
+  // A pack that fails to load is retried, never skipped.
+  const siteRef = useRef(new Map<string, Promise<LoadedSite | null>>());
+  const siteOf = (s: Scenario) => {
+    let site = siteRef.current.get(s.id);
+    if (!site) {
+      site = loadScenarioSite(s);
+      site.catch(() => siteRef.current.delete(s.id));
+      siteRef.current.set(s.id, site);
+    }
+    return site;
+  };
+
   const scenario = scenarios.find((s) => s.id === flow.scenarioId) ?? first;
   const code = accessCode || undefined;
   const busy = flow.phase === "planning" || flow.phase === "repairing";
@@ -92,6 +123,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const clearFlight = useCallback(() => {
     setReplay(null);
     setReport(null);
+    setExportError(null);
     setPlaying(false);
     seek(0);
   }, [seek]);
@@ -139,10 +171,11 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
       area: flow.area,
       access_code: code,
     });
-    if (res.ok && res.mission && res.validation) {
+    if (res.ok && res.validation && (res.mission || res.compiled)) {
       accept(res);
       dispatch({
         type: "PLAN_OK",
+        compiled: res.compiled,
         mission: res.mission,
         validation: res.validation,
         source: res.source,
@@ -160,9 +193,9 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
 
   // Both repairs run on the server: only it has the site pack to check against.
   const fix = async (method: "llm" | "deterministic") => {
-    const before = flow.mission;
+    const before = routeOf(flow.mission, flow.compiled);
     const validation = flow.validation;
-    if (!before || !validation) return;
+    if (before.length === 0 || !validation) return;
     if (method === "llm" && flow.round >= 2) return;
     const round = Math.min(flow.round + 1, 2) as 1 | 2;
     dispatch({
@@ -172,14 +205,15 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
       op: "repair",
       scenario_id: scenario.id,
       request: flow.request.trim(),
-      ...(flow.spec ? { spec: flow.spec } : { mission: before }),
+      ...(flow.spec ? { spec: flow.spec } : { mission: flow.mission }),
       method,
       round,
       access_code: code,
     });
-    if (res.ok && res.mission && res.validation) {
+    if (res.ok && res.validation && (res.mission || res.compiled)) {
       accept(res);
       dispatch({
+        compiled: res.compiled,
         type: method === "llm" ? "REPAIR_OK" : "AUTOFIX_OK",
         mission: res.mission,
         validation: res.validation,
@@ -188,8 +222,8 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
         diff: buildRepairDiff(
           method,
           method === "llm" ? round : 0,
-          before,
-          res.mission,
+          { waypoints: before },
+          { waypoints: routeOf(res.mission, res.compiled) },
           validation,
           res.validation,
         ),
@@ -206,9 +240,45 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const onRepair = () => fix("llm");
   const onAutoFix = () => fix("deterministic");
 
+  const onSpec = async (spec: MissionSpec) => {
+    dispatch({ type: "EDIT_SPEC", spec });
+    setExportError(null);
+    try {
+      const site = await siteOf(scenario);
+      const out = await engine().spec({ spec, scenario, site });
+      dispatch({ type: "EDIT_OK", spec, ...out });
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      dispatch({ type: "EDIT_FAIL", spec, message });
+    }
+  };
+
+  const onExport = async (format: ExportFormat, flight?: number) => {
+    const { compiled, spec } = flow;
+    if (!compiled || !spec || flow.stale || !flow.validation?.ok) return;
+    setExportError(null);
+    try {
+      const site = await siteOf(scenario);
+      const bytes = await engine().exportFile(
+        exportInput(scenario, site?.site, compiled, spec.speed_mps, flight),
+        format,
+      );
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(new Blob([bytes]));
+      link.download = exportFileName(scenario.id, compiled, format, flight);
+      link.click();
+      // Revoking at once can cancel the download in some browsers.
+      setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    } catch (e) {
+      setExportError(
+        `Export failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+    }
+  };
+
   const onApprove = async () => {
     const mission = flow.mission;
-    if (!mission || !flow.validation?.ok) return;
+    if (!mission || flow.stale || !flow.validation?.ok) return;
     dispatch({ type: "APPROVE" });
     setNotice(null);
     try {
@@ -257,13 +327,20 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     seek(at);
   };
 
-  const mission = replay?.mission ?? flow.mission;
+  const route = routeOf(replay?.mission ?? flow.mission, flow.compiled);
+  const exportBlocked = flow.stale
+    ? "the route does not match the parameters yet."
+    : !flow.validation?.ok
+      ? `${flow.validation?.violations.length} violation(s) must be fixed first.`
+      : busy
+        ? "planning is still running."
+        : undefined;
   const badIds = (flow.validation?.violations ?? []).flatMap((v) =>
     v.waypoint_id ? [v.waypoint_id] : [],
   );
   const drone = replay ? sampleAt(replay.samples, t) : undefined;
   const idle = flow.phase === "idle";
-  const reviewing = flow.phase === "review" && flow.mission && flow.validation;
+  const reviewing = flow.phase === "review" && flow.validation;
 
   return (
     <div className={styles.layout}>
@@ -279,7 +356,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           area={flow.area ?? scenario.area}
           editableArea={idle || flow.phase === "review"}
           onAreaChange={(area) => dispatch({ type: "SET_AREA", area })}
-          path={mission?.waypoints ?? []}
+          path={route}
           badWaypointIds={replay ? [] : badIds}
           drone={drone}
           pois={scenario.pois}
@@ -333,19 +410,36 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           <h2 id="review-heading" className={styles.title}>
             Review
           </h2>
-          {flow.mission && flow.validation ? (
+          {flow.validation && flow.source && (
+            <SpecPanel
+              source={flow.source}
+              spec={flow.spec}
+              warnings={flow.compiled?.warnings ?? []}
+              disabled={flow.phase !== "review"}
+              compiling={!!flow.stale && !flow.editError}
+              error={flow.editError}
+              onSpec={onSpec}
+            />
+          )}
+          {flow.validation ? (
             <ReviewPanel
-              mission={flow.mission}
+              waypoints={routeOf(flow.mission, flow.compiled)}
+              blocker={
+                flow.stale
+                  ? "the route does not match the parameters yet."
+                  : replayBlocker(flow.mission, flow.compiled)
+              }
               validation={flow.validation}
               diffs={flow.diffs}
               round={flow.round}
               canRepair={
                 !!reviewing &&
+                !flow.stale &&
                 !flow.validation.ok &&
                 flow.round < 2 &&
                 flow.error?.code !== "replay_miss"
               }
-              canAutoFix={canAutoFix(flow)}
+              canAutoFix={!flow.stale && canAutoFix(flow)}
               busy={busy || flow.phase !== "review"}
               onRepair={onRepair}
               onAutoFix={onAutoFix}
@@ -353,6 +447,14 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
             />
           ) : (
             <p className={styles.body}>{PLACEHOLDER.review}</p>
+          )}
+          {flow.compiled && flow.source === "spec" && (
+            <ExportBar
+              flights={flow.compiled.flights?.length ?? 1}
+              blocked={exportBlocked}
+              error={exportError}
+              onExport={onExport}
+            />
           )}
         </section>
         <section

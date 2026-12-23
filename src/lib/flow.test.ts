@@ -163,3 +163,72 @@ describe("flow guards", () => {
     expect(canAutoFix(miss)).toBe(true);
   });
 });
+
+describe("flow spec edits", () => {
+  const spec = { pattern: "orbit" } as never;
+  const next = { pattern: "orbit" } as never;
+  const compiled = { pattern: "orbit" } as never;
+  const base = reduce(planning, {
+    type: "PLAN_OK",
+    compiled,
+    validation: good,
+    source: "spec",
+    spec,
+  });
+  const editing = reduce(base, { type: "EDIT_SPEC", spec: next });
+
+  it("keeps a compiled route that has no mission, and cannot approve it", () => {
+    expect(base.phase).toBe("review");
+    expect(base.compiled).toBe(compiled);
+    expect(reduce(base, { type: "APPROVE" }).phase).toBe("review");
+    const repairing = reduce(
+      { ...base, validation: bad },
+      { type: "REPAIR_START" },
+    );
+    const failed = reduce(repairing, {
+      type: "FAIL",
+      error: { code: "x", message: "y" },
+    });
+    expect(failed.phase).toBe("review");
+  });
+
+  it("is stale until the newest spec is compiled", () => {
+    expect(editing.stale).toBe(true);
+    expect(editing.spec).toBe(next);
+    const approved = reduce({ ...editing, mission }, { type: "APPROVE" });
+    expect(approved.phase).toBe("review");
+    const late = reduce(editing, {
+      type: "EDIT_OK",
+      spec,
+      compiled,
+      validation: good,
+    });
+    expect(late).toBe(editing);
+    const done = reduce(editing, {
+      type: "EDIT_OK",
+      spec: next,
+      compiled,
+      mission,
+      validation: good,
+    });
+    expect(done.stale).toBe(false);
+    expect(reduce(done, { type: "APPROVE" }).phase).toBe("approved");
+  });
+
+  it("stays stale with a reason when the edit does not compile", () => {
+    const failed = reduce(editing, {
+      type: "EDIT_FAIL",
+      spec: next,
+      message: "nope",
+    });
+    expect(failed.stale).toBe(true);
+    expect(failed.editError).toBe("nope");
+    expect(reduce(editing, { type: "EDIT_FAIL", spec, message: "old" })).toBe(
+      editing,
+    );
+  });
+
+  it("ignores edits outside review", () => {
+    expect(reduce(s0, { type: "EDIT_SPEC", spec })).toBe(s0);
+  });
+});
