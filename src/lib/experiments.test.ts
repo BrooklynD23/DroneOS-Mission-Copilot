@@ -69,21 +69,19 @@ describe("loadExperiments", () => {
   });
 
   it("rejects a results file without a matching preregistration", () => {
-    const out = loadExperiments(
-      [registered, draft],
-      [
-        result("E9", {}),
-        result("E4", {}),
-        result("E4", { preregistered: true }),
-      ],
-    );
-    expect(out.rejected.map((r) => r.reason)).toEqual([
+    const reasons = (results: ReturnType<typeof result>[]) => {
+      const out = loadExperiments([registered, draft], results);
+      expect(out.experiments.every((e) => !e.result)).toBe(true);
+      expect(out.exploratory).toEqual([]);
+      return out.rejected.map((r) => r.reason);
+    };
+    expect(reasons([result("E9", {})])).toEqual([
       "no preregistration document for E9",
-      "E4 is not preregistered",
+    ]);
+    expect(reasons([result("E4", {})])).toEqual(["E4 is not preregistered"]);
+    expect(reasons([result("E4", { preregistered: true })])).toEqual([
       "E4 is not preregistered",
     ]);
-    expect(out.experiments.every((e) => !e.result)).toBe(true);
-    expect(out.exploratory).toEqual([]);
   });
 
   it("attaches a result to its preregistration", () => {
@@ -97,12 +95,79 @@ describe("loadExperiments", () => {
     });
   });
 
-  it("never accepts PX4 SITL: no such run exists", () => {
+  it("never accepts PX4 SITL in any spelling: no such run exists", () => {
+    for (const label of ["PX4 SITL", "px4 sitl", "Px4-SITL", "PX4_SITL"]) {
+      const out = loadExperiments([registered], [result("E2", { label })]);
+      expect(out.rejected[0]?.reason).toContain("PX4 SITL");
+      expect(out.experiments[0]?.result).toBeUndefined();
+    }
+  });
+
+  it("requires the TIER A SIM label for E2 to E4", () => {
+    for (const label of [undefined, "tier a sim", "SYNTHETIC"]) {
+      const out = loadExperiments([registered], [result("E2", { label })]);
+      expect(out.rejected[0]?.reason).toBe("E2 results must say TIER A SIM");
+      const e4Out = loadExperiments(
+        [draft],
+        [result("E4", { label, preregistered: false })],
+      );
+      expect(e4Out.exploratory).toEqual([]);
+    }
+    const llm = doc(
+      "EXP-01-x.md",
+      "Preregistration, written 2026-12-23, before any run.",
+    );
+    const out = loadExperiments(
+      [llm],
+      [result("E1", { label: undefined, n: 60 })],
+    );
+    expect(out.experiments[0]?.result?.facts).toEqual(["n = 60"]);
+  });
+
+  it("rejects every file when an experiment has more than one", () => {
     const out = loadExperiments(
       [registered],
-      [result("E2", { label: "PX4 SITL" })],
+      [
+        result("E2", { n: 1 }),
+        { ...result("E2", { n: 2 }), path: "experiments/e2/b/summary.json" },
+      ],
     );
-    expect(out.rejected[0]?.reason).toContain("PX4 SITL");
+    expect(out.experiments[0]?.result).toBeUndefined();
+    expect(out.rejected.map((r) => r.reason)).toEqual([
+      "more than one results file for E2",
+      "more than one results file for E2",
+    ]);
+  });
+
+  it("rejects results while open items remain", () => {
+    const texts = [
+      `${registered.text}\nValues are committed as an amendment before the first run.\n`,
+      `${registered.text}\n## Amendments\n\nReplacement held-out conditions are PENDING the owner's decision.\n`,
+    ];
+    for (const text of texts) {
+      const out = loadExperiments(
+        [{ ...registered, text }],
+        [result("E2", {})],
+      );
+      expect(out.experiments[0]?.result).toBeUndefined();
+      expect(out.rejected[0]?.reason).toBe("E2 still has open items");
+      const closed = loadExperiments(
+        [{ ...registered, text: `${text}\nOpen items: closed 2027-01-02.\n` }],
+        [result("E2", {})],
+      );
+      expect(closed.experiments[0]?.result).toBeDefined();
+    }
+  });
+
+  it("marks exposed held-out conditions, in E2 only", () => {
+    const out = loadExperiments(docs, []);
+    expect(
+      out.experiments.filter((e) => e.heldOutPending).map((e) => e.code),
+    ).toEqual(["E2"]);
+  });
+
+  it("says the E4 held-out schedules have been seen", () => {
+    expect(loadExperiments(docs, [e4]).exploratory[0]?.heldOutSeen).toBe(true);
   });
 
   it("rejects a result that is not an object", () => {

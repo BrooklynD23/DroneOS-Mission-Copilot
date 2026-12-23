@@ -22,13 +22,17 @@ export type Experiment = {
   preregistered: boolean;
   /** Values still to be committed by amendment before the first run. */
   openItems: boolean;
+  /** Held-out conditions were exposed and have no replacement yet. */
+  heldOutPending: boolean;
+  /** The document says its held-out schedules have been seen. */
+  heldOutSeen: boolean;
   result?: Result;
 };
 
 export type Experiments = {
   experiments: Experiment[];
   /** Runs without a preregistration, declared as such by their results file. */
-  exploratory: (Result & { code: string })[];
+  exploratory: (Result & { code: string; heldOutSeen: boolean })[];
   rejected: { path: string; reason: string }[];
 };
 
@@ -36,10 +40,17 @@ const TITLE = /^# (EXP-(\d\d)) — (.+?)(?: \((E\d+)\))?\s*$/m;
 const WRITTEN_BEFORE =
   /^(?:Status: written|Preregistration, written) \d{4}-\d{2}-\d{2}, before any run/m;
 
+const AMENDMENT_DUE = /an amendment[^.]*before the first (?:run|evaluation)/i;
+const HELD_OUT_PENDING = /replacement held-out conditions are PENDING/i;
+// The text is append-only, so only this later line closes what it left open.
+const CLOSED = /^Open items: closed \d{4}-\d{2}-\d{2}/m;
+
 /** `undefined` for the template and anything that is not an experiment doc. */
 export function parseDoc(file: string, text: string): Experiment | undefined {
   const m = TITLE.exec(text);
   if (!m || m[2] === "00") return undefined;
+  const closed = CLOSED.test(text);
+  const heldOutPending = !closed && HELD_OUT_PENDING.test(text);
   return {
     id: m[1] as string,
     code: m[4] ?? `E${Number(m[2])}`,
@@ -48,9 +59,9 @@ export function parseDoc(file: string, text: string): Experiment | undefined {
     // Fails closed: any other wording counts as not preregistered.
     preregistered:
       WRITTEN_BEFORE.test(text) && !/NOT PREREGISTERED|\bDRAFT\b/.test(text),
-    openItems: /an amendment[^.]*before the first (?:run|evaluation)/i.test(
-      text,
-    ),
+    openItems: !closed && (heldOutPending || AMENDMENT_DUE.test(text)),
+    heldOutPending,
+    heldOutSeen: /held-out schedules[^.]*have been seen/i.test(text),
   };
 }
 
@@ -119,15 +130,22 @@ export function loadExperiments(
     }
     const found = experiments.find((e) => e.code === experiment);
     if (!found) reject(`no preregistration document for ${experiment}`);
-    else if (data.label === "PX4 SITL")
+    else if (/px4[\s_-]*sitl/i.test(String(data.label)))
       // WAVE-17 is not built; accept this label only once it is.
       reject("labelled PX4 SITL, but no PX4 SITL run exists");
+    else if (results.filter((r) => r.experiment === experiment).length > 1)
+      reject(`more than one results file for ${experiment}`);
+    // E1 is an LLM evaluation; the others come from the simulator.
+    else if (experiment !== "E1" && data.label !== "TIER A SIM")
+      reject(`${experiment} results must say TIER A SIM`);
     else if (data.preregistered === false)
       out.exploratory.push({
         code: experiment,
+        heldOutSeen: found.heldOutSeen,
         ...toResult(path, data),
       });
     else if (!found.preregistered) reject(`${experiment} is not preregistered`);
+    else if (found.openItems) reject(`${experiment} still has open items`);
     else found.result = toResult(path, data);
   }
   return out;

@@ -4,15 +4,16 @@ import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { buildTimeline, rungAt, rungSpans } from "../lib/replay/faults";
 import { advance, type Speed } from "../lib/replay/player";
-import { loadSimRun } from "../lib/replay/sim-run";
+import { latestOnly, loadSimRun } from "../lib/replay/sim-run";
 import {
+  claimedButMissed,
   droneSamples,
   dropouts,
   legend,
   reassignments,
 } from "../lib/replay/swarm";
 import { buildContingency } from "../lib/report/contingency";
-import type { SimRun } from "../lib/schema/sim-run";
+import type { SimRun, SwarmRun } from "../lib/schema/sim-run";
 import { formatTime } from "../lib/ui/telemetry-format";
 import { ContingencyReport } from "./ContingencyReport";
 import { FaultTimeline } from "./FaultTimeline";
@@ -64,6 +65,12 @@ function sceneOf(run: SimRun) {
   };
 }
 
+function missedHere(run: SwarmRun): string {
+  const cells = claimedButMissed(run);
+  if (cells.length === 0) return "";
+  return ` (cell${cells.length > 1 ? "s" : ""} ${cells.join(", ")} here)`;
+}
+
 export function SimRuns() {
   const [run, setRun] = useState<SimRun | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +79,9 @@ export function SimRuns() {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const tRef = useRef(0);
+  const loader = useRef(
+    latestOnly((kind: "fault" | "swarm") => loadSimRun(kind)),
+  );
   const duration = run?.duration_s ?? 0;
 
   const seek = (next: number) => {
@@ -104,7 +114,9 @@ export function SimRuns() {
     setError(null);
     setPlaying(false);
     try {
-      const next = await loadSimRun(kind);
+      const next = await loader.current(kind);
+      // A later click has taken over.
+      if (!next) return;
       seek(0);
       setRun(next);
     } catch (e) {
@@ -252,9 +264,11 @@ export function SimRuns() {
                   exploratory).
                 </p>
                 <p className={styles.note}>
-                  Known limits: a dropout is noticed when the drone's sortie
-                  ends; waypoint proposals combined with GNSS faults can still
-                  breach the envelope (none in this run).
+                  Known limits: a drone's position estimate can count a cell as
+                  passed when it was not; the swarm never learns this, so it is
+                  not reassigned{missedHere(run)}. A dropout is noticed when the
+                  drone's sortie ends; waypoint proposals combined with GNSS
+                  faults can still breach the envelope (none in this run).
                 </p>
               </>
             )}

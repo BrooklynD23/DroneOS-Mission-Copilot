@@ -79,9 +79,18 @@ function rules(env: Envelope): Record<Rung, [string, string][]> {
   };
 }
 
+function holds(d: Decision, condition: string): boolean {
+  const has = (c: string) => d.conditions.includes(c);
+  // "Nowhere to go" is the reason only if no site is left either, and with the
+  // position lost, reachability was judged from a position that cannot be used.
+  if (d.to === "land_now" && condition === "home_unreachable")
+    return has(condition) && has("site_unreachable") && !has("position_lost");
+  return has(condition);
+}
+
 function ruleFor(env: Envelope, d: Decision): string {
   const found = rules(env)
-    [d.to].filter(([condition]) => d.conditions.includes(condition))
+    [d.to].filter(([condition]) => holds(d, condition))
     .map(([, text]) => text);
   if (d.guard_override)
     found.push(

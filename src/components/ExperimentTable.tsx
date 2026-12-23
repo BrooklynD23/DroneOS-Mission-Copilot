@@ -82,6 +82,14 @@ export function ExperimentTable(p: Experiments) {
                         before the first run.
                       </p>
                     )}
+                    {e.heldOutPending && (
+                      <p>
+                        ⚠ Held-out conditions were exposed after
+                        preregistration. Replacements are pending the owner's
+                        decision and must be committed before the first run (see
+                        Amendments in the document).
+                      </p>
+                    )}
                   </td>
                   <td>
                     {e.result ? (
@@ -106,6 +114,12 @@ export function ExperimentTable(p: Experiments) {
               These runs support no claim. They are not results of a
               preregistered experiment.
             </p>
+            {r.heldOutSeen && (
+              <p>
+                ⚠ Its held-out schedules have already been seen, so they are no
+                longer held out.
+              </p>
+            )}
             <ResultFacts result={r} />
             <SummaryTable result={r} name={r.code} />
           </article>

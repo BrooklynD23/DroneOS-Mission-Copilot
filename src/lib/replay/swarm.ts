@@ -136,15 +136,7 @@ export function legend(run: SwarmRun, t: number): LegendEntry[] {
   const down = new Map(dropouts(run, t).map((d) => [d.drone_id, d]));
   return run.drones.map(({ id }, i) => {
     const own = cells.filter((c) => c.owner === id);
-    // Passed cells the drone was given, including ones it no longer holds.
-    const given = new Set(
-      run.ledger
-        .filter(
-          (e) => e.drone_id === id && e.event === "assigned" && e.t_s <= t,
-        )
-        .map((e) => e.cell),
-    );
-    const passed = cells.filter((c) => c.passed && given.has(c.cell)).length;
+    const passed = own.filter((c) => c.passed).length;
     const d = down.get(id);
     const status = d
       ? `✖ dropped out (${d.fault} at t=${d.fault_t_s} s)`
@@ -156,6 +148,19 @@ export function legend(run: SwarmRun, t: number): LegendEntry[] {
       text: `${id} · ${patternOf(i)} · ${status} · ${plural(own.length)}, ${passed} passed`,
     };
   });
+}
+
+/**
+ * Cells nobody passed and the swarm never gave up: a drone's position estimate
+ * counted them, so they were never reassigned. For a finished run.
+ */
+export function claimedButMissed(run: SwarmRun): number[] {
+  const orphaned = new Set(
+    run.ledger.filter((e) => e.event === "orphaned").map((e) => e.cell),
+  );
+  return run.covered_t_s.flatMap((t, cell) =>
+    t === null && !orphaned.has(cell) ? [cell] : [],
+  );
 }
 
 /** Tracks in the shape the 3D view takes. */

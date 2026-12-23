@@ -19,6 +19,12 @@ test("/experiments: honest status and no invented results", async ({
     await expect(row).toContainText("✔ PREREGISTERED");
     await expect(row).toContainText("no results yet");
   }
+  await expect(prereg.getByRole("row", { name: /E2:/ })).toContainText(
+    "Held-out conditions were exposed",
+  );
+  await expect(
+    prereg.getByText("Held-out conditions were exposed"),
+  ).toHaveCount(1);
   const e4 = prereg.getByRole("row", { name: /E4:/ });
   await expect(e4).toContainText("Draft, not preregistered");
   await expect(e4).not.toContainText("✔");
@@ -31,6 +37,9 @@ test("/experiments: honest status and no invented results", async ({
     exploratory.getByText("E4: not preregistered, exploratory"),
   ).toBeVisible();
   await expect(exploratory.getByText("◇ TIER A SIM")).toBeVisible();
+  await expect(
+    exploratory.getByText(/held-out schedules have already been seen/i),
+  ).toBeVisible();
   await expect(exploratory.getByRole("table")).toContainText("motor_out");
   await expect(page.getByText("PX4 SITL")).toHaveCount(0);
   assertClean();

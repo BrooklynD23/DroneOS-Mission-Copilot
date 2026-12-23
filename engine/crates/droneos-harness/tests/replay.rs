@@ -33,3 +33,15 @@ fn replay_matches_the_plain_run_and_every_change_has_a_condition() {
         assert!(d.to == "continue" || !d.conditions.is_empty() || d.guard_override.is_some());
     }
 }
+
+#[test]
+fn a_height_clamp_is_not_reported_as_a_guard_override() {
+    let out = demo_fault_replay().unwrap();
+    let repeats: Vec<_> = out
+        .decisions
+        .iter()
+        .filter(|d| d.from == d.to)
+        .map(|d| (d.t_s, d.to, d.guard_override))
+        .collect();
+    assert!(repeats.is_empty(), "{repeats:?}");
+}

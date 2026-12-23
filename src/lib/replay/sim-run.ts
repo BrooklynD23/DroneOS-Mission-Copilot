@@ -11,3 +11,20 @@ export async function loadSimRun<K extends keyof typeof SCHEMAS>(
   if (!res.ok) throw new Error(`${kind}.json: HTTP ${res.status}`);
   return SCHEMAS[kind].parse(await res.json()) as Extract<SimRun, { kind: K }>;
 }
+
+/** A loader whose superseded calls resolve to `null`, whatever their outcome. */
+export function latestOnly<A, R>(
+  load: (arg: A) => Promise<R>,
+): (arg: A) => Promise<R | null> {
+  let newest = 0;
+  return async (arg) => {
+    const mine = ++newest;
+    try {
+      const out = await load(arg);
+      return mine === newest ? out : null;
+    } catch (e) {
+      if (mine !== newest) return null;
+      throw e;
+    }
+  };
+}

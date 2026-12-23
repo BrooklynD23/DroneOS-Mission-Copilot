@@ -20,7 +20,7 @@
 | WAVE-15 harness-swarm | passed | — |
 | WAVE-16 swarm-research-api | passed | — |
 | WAVE-17 tier-b-sitl | planned | needs HUMAN-04 |
-| WAVE-18 research-ui | planned | — |
+| WAVE-18 research-ui | passed | — |
 
 | Human doc | Status |
 |---|---|
@@ -42,6 +42,7 @@
 - 2026-12-23: WAVE-14 done; see HANDOFF-14-wave.md.
 - 2026-12-23: WAVE-15 passed after one review failure (proposal breaches); see HANDOFF-15-wave.md, including its known limits.
 - 2026-12-23: WAVE-16 passed after one review failure (unfair no-op credit and labelling); see HANDOFF-16-wave.md.
+- 2026-12-23: WAVE-18 passed after one review failure; WAVE-17 skipped (HUMAN-04). See HANDOFF-18-wave.md for owner decisions.
 
 - 2026-12-23: WAVE-13 done; see HANDOFF-13-wave.md.
 

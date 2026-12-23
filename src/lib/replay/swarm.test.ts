@@ -4,6 +4,7 @@ import { RunRecord } from "../schema/interface01";
 import { SwarmRun } from "../schema/sim-run";
 import {
   cellStates,
+  claimedButMissed,
   droneSamples,
   dropouts,
   legend,
@@ -115,6 +116,31 @@ describe("legend", () => {
       "d2 · dots · ✖ dropped out (MOTOR 1 OUT at t=5 s) · 1 cell, 1 passed",
     );
     expect(new Set(entries.map((e) => e.pattern)).size).toBe(2);
+  });
+
+  it("credits a passed cell only to the drone that owns it now", () => {
+    // d1 takes over cell 2 from d2 at t=12 and passes it at t=20
+    const passedByOther = { ...toy, covered_t_s: [8, 3, 20] };
+    const [d1, d2] = legend(passedByOther, 25);
+    expect(d1?.text).toContain("2 cells, 2 passed");
+    expect(d2?.text).toContain("1 cell, 1 passed");
+  });
+
+  it("never counts more passed than owned in the committed run", () => {
+    for (let t = 0; t <= run.duration_s; t++) {
+      const counts = legend(run, t).map((e) =>
+        /(\d+) cells?, (\d+) passed/.exec(e.text)?.slice(1).map(Number),
+      );
+      for (const c of counts) expect(c?.[1]).toBeLessThanOrEqual(c?.[0] ?? -1);
+      expect(counts.reduce((n, c) => n + (c?.[1] ?? 0), 0)).toBe(
+        cellStates(run, t).filter((s) => s.passed && s.owner).length,
+      );
+    }
+  });
+
+  it("names the cells that stayed claimed but were never passed", () => {
+    expect(claimedButMissed(run)).toEqual([19]);
+    expect(claimedButMissed(toy)).toEqual([]);
   });
 
   it("gives position samples for the 3D view", () => {

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { loadSimRun } from "./sim-run";
+import { latestOnly, loadSimRun } from "./sim-run";
 
 const file = async (url: string) =>
   new Response(readFileSync(`public${url}`, "utf8"));
@@ -23,5 +23,43 @@ describe("loadSimRun", () => {
     await expect(
       loadSimRun("fault", () => file("/sim-runs/swarm.json")),
     ).rejects.toThrow();
+  });
+});
+
+describe("latestOnly", () => {
+  const deferred = () => {
+    let resolve: (v: string) => void = () => {};
+    let reject: (e: Error) => void = () => {};
+    const promise = new Promise<string>((a, b) => {
+      resolve = a;
+      reject = b;
+    });
+    return { promise, resolve, reject };
+  };
+
+  it("drops an older load that finishes after a newer one", async () => {
+    const slow = deferred();
+    const fast = deferred();
+    const load = latestOnly((k: "slow" | "fast") =>
+      k === "slow" ? slow.promise : fast.promise,
+    );
+    const first = load("slow");
+    const second = load("fast");
+    fast.resolve("b");
+    slow.resolve("a");
+    expect(await second).toBe("b");
+    expect(await first).toBeNull();
+  });
+
+  it("swallows the failure of a superseded load, not of the latest", async () => {
+    const old = deferred();
+    const now = deferred();
+    const load = latestOnly((k: number) => (k ? now.promise : old.promise));
+    const first = load(0);
+    const second = load(1);
+    old.reject(new Error("old"));
+    now.reject(new Error("now"));
+    await expect(first).resolves.toBeNull();
+    await expect(second).rejects.toThrow("now");
   });
 });

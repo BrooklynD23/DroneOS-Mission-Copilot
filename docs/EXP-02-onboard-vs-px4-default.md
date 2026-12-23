@@ -68,3 +68,19 @@ Paired difference C(onboard) − C(PX4 default), averaged over held-out pairs; p
 
 ## Compute estimate
 4680 Tier A runs per full evaluation. Time per run is not measured; PLAN-12 §2's "thousands of runs per minute" is a design target. Measure on the running machine before the first evaluation and record it here.
+
+## Amendments
+
+### 2026-12-23: the held-out conditions were exposed before any evaluation run
+
+No E2 evaluation has been run. Facts, checked against the repository:
+
+- All four held-out conditions are presets of `droneos-harness` (committed in f594e7d, after this preregistration, 1281595): H1 `payload_shift`, H2 `baro_drift`, H3 `partial_thrust`, H4 `link_and_spoof` (link loss with a GNSS spoof ramp). `sweep --ci` runs each of them on the onboard arm (55 or 56 of its 2,000 runs each), and `cargo test --workspace` runs that sweep.
+- The onboard runtime was changed after a failing sweep ([HANDOFF-15](HANDOFF-15-wave.md): 107 of 2,000 runs breached, fixed in `droneos-onboard`).
+- Rerunning the f594e7d harness with the `droneos-onboard` crate of the previous commit (93576a4) gives the same 107 of 2,000. The breaching schedules are `camera_and_spoof` (52) and `imu_drift` (55). None of the four held-out schedules breached in that rerun. Uncommitted intermediate states cannot be checked.
+- HANDOFF-15 also reports mean coverage of the combined-fault group falling from 0.30 to 0.11 with the fix. That group includes `link_and_spoof`.
+- An onboard unit test (`scripted_frames_reach_every_rung`, 1281595) asserts the response to 70 % thrust, a partial thrust loss.
+- The WAVE-15 review probe runs described in HANDOFF-15 are not committed, so the fault types they contained cannot be checked.
+- The preset onset times, magnitudes, routes and seeds (0 to 18) are not those of this experiment, which are not fixed yet. No committed sweep or test uses the evaluation seeds 1000 to 1029.
+
+H1 to H4 therefore no longer meet "held out" as defined above. Replacement held-out conditions are PENDING the owner's decision and must be committed before the first run.

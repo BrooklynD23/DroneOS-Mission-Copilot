@@ -35,8 +35,18 @@ pub struct Output {
     pub conditions: Conditions,
     /// Battery percent the guard estimates it takes to fly home from here.
     pub home_pct: f64,
-    /// The guard replaced the executive's command.
+    /// The guard replaced the executive's command or its target. Clamping the
+    /// height into the AGL band does not count.
     pub guarded: bool,
+}
+
+/// For reporting only: whether two commands differ in more than height.
+fn replaced(proposed: Command, flown: Command) -> bool {
+    match (proposed, flown) {
+        (Command::Setpoint { to: a, .. }, Command::Setpoint { to: b, .. })
+        | (Command::Rth { to: a, .. }, Command::Rth { to: b, .. }) => a != b,
+        _ => proposed != flown,
+    }
 }
 
 /// Drop non-finite readings and unusable fixes, so none can poison the filter.
@@ -354,7 +364,7 @@ impl Onboard {
         Output {
             conditions,
             home_pct,
-            guarded: command != proposed,
+            guarded: replaced(proposed, command),
             command,
             rung,
             health: self.health,
