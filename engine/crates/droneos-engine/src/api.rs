@@ -5,7 +5,7 @@
 //! Upgrade path for meshes and swarm batches: typed arrays / zero-copy buffers.
 
 use crate::mission_v2::CompiledMission;
-use crate::patterns::CompileInput;
+use crate::patterns::{CompileInput, point};
 use crate::pipeline;
 use crate::terrain::Terrain;
 use crate::validate::{AglLimits, Mission, Site, ValidationResult, validate};
@@ -15,6 +15,7 @@ use serde::Deserialize;
 pub const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn compile(input: &CompileInput) -> Result<CompiledMission, String> {
+    point("home", input.home)?;
     let route = input
         .spec
         .compile(input.home, &input.terrain, input.max_waypoints)?;

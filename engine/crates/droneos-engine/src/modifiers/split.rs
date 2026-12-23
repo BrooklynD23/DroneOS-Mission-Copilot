@@ -4,11 +4,11 @@
 //! transit included. The next flight starts on the last waypoint of the one
 //! before, so the leg between waypoints (where coverage happens) is never lost.
 
-use crate::geo::LatLon;
 use crate::mission_v2::{EngineWaypoint, to_validator_mission};
 use crate::patterns::Battery;
+use crate::pipeline::open_site;
 use crate::transit::{TransitContext, add_transit};
-use crate::validate::{Constraints, Site, ViolationCode, validate};
+use crate::validate::{ViolationCode, validate};
 use std::ops::Range;
 
 /// Everything a flight's cost depends on.
@@ -35,27 +35,10 @@ pub struct Split {
 /// The validator's own verdict on one flight, from home and back. Only its
 /// battery rule is read, so the other limits are set out of the way.
 fn fits_battery(flight: &[EngineWaypoint], ctx: &SplitContext) -> bool {
-    let corner = |lat, lon| LatLon::new(lat, lon);
-    let site = Site {
-        home: ctx.transit.home,
-        constraints: Constraints {
-            // the whole world, so no waypoint produces a geofence violation
-            geofence: vec![
-                corner(-90.0, -180.0),
-                corner(-90.0, 180.0),
-                corner(90.0, 180.0),
-                corner(90.0, -180.0),
-            ],
-            no_fly: vec![],
-            ceiling_m: f64::MAX,
-            min_alt_m: f64::MIN,
-            max_waypoints: usize::MAX,
-            max_leg_m: f64::MAX,
-            battery_wh: ctx.battery.battery_wh,
-            cruise_power_w: ctx.battery.cruise_power_w,
-            reserve_pct: ctx.battery.reserve_pct,
-        },
-    };
+    let mut site = open_site(ctx.transit.home);
+    site.constraints.battery_wh = ctx.battery.battery_wh;
+    site.constraints.cruise_power_w = ctx.battery.cruise_power_w;
+    site.constraints.reserve_pct = ctx.battery.reserve_pct;
     validate(&to_validator_mission(flight, ctx.speed_mps), &site, None)
         .violations
         .iter()

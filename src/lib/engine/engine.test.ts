@@ -88,6 +88,13 @@ describe("server", () => {
     expect(out.flights?.length).toBeGreaterThan(1);
   });
 
+  it("warns about legs over limits.max_leg_m", () => {
+    const out = compile({ ...input(orbit), limits: { max_leg_m: 1 } });
+    expect(out.warnings).toContainEqual(
+      expect.stringContaining("route breaks max_leg "),
+    );
+  });
+
   it("validates a mission", () => {
     const out = validate({ mission, site: where });
     expect(out.violations.map((v) => v.code)).toContain("ceiling");

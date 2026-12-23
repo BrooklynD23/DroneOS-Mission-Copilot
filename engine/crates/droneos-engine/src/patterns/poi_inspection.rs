@@ -69,6 +69,7 @@ impl PoiInspection {
                 }
             })
             .collect();
+        route::check_length(&enu, &nodes)?;
         let meta = [("pois", self.pois.len() as f64)];
         Route {
             pattern: "poi_inspection",

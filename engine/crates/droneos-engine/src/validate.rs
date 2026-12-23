@@ -94,6 +94,23 @@ pub enum ViolationCode {
     AglCeiling,
 }
 
+impl ViolationCode {
+    /// The serialized name.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Geofence => "geofence",
+            Self::Ceiling => "ceiling",
+            Self::MinAlt => "min_alt",
+            Self::NoFly => "no_fly",
+            Self::Battery => "battery",
+            Self::MaxWaypoints => "max_waypoints",
+            Self::MaxLeg => "max_leg",
+            Self::TerrainClearance => "terrain_clearance",
+            Self::AglCeiling => "agl_ceiling",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Violation {
     pub code: ViolationCode,
@@ -173,6 +190,23 @@ pub(crate) fn home_leg_breaches(
     let leg = usize::from(landing);
     out.iter()
         .any(|v| v.code == ViolationCode::TerrainClearance && v.leg == Some(leg))
+}
+
+/// Lowest height above ground of the straight leg from `a` at `za` to `b` at
+/// `zb` (both AMSL), sampled like the validator's own legs.
+pub(crate) fn lowest_clearance(t: &Terrain, a: LatLon, za: f64, b: LatLon, zb: f64) -> f64 {
+    let at = |f: f64| {
+        let z = t.elevation(LatLon::new(
+            a.lat + (b.lat - a.lat) * f,
+            a.lon + (b.lon - a.lon) * f,
+        ));
+        let clearance = za + (zb - za) * f - z;
+        (clearance, clearance, z)
+    };
+    sample_fractions(t, a, b, haversine_m(a, b), at)
+        .into_iter()
+        .map(|f| at(f).0)
+        .fold(f64::MAX, f64::min)
 }
 
 /// Lowest and highest ground on the straight segment `a` -> `b` (metres AMSL).

@@ -29,6 +29,7 @@ export const Limits = z
     min_agl_m: agl.optional(),
     max_agl_m: agl.optional(),
     ceiling_m: agl.optional(),
+    max_leg_m: z.number().positive().max(100_000).optional(),
     battery: z
       .object({
         battery_wh: z.number().positive().max(100_000),

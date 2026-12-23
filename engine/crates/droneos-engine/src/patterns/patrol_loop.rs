@@ -70,6 +70,7 @@ impl PatrolLoop {
             .copied()
             .chain([close])
             .collect();
+        route::check_length(&enu, &nodes)?;
         let meta = [("loops", f64::from(self.loops))];
         Route {
             pattern: "patrol_loop",

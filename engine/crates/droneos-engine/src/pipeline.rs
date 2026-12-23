@@ -1,11 +1,14 @@
 //! What happens to every compiled route: split into flights, then transit
-//! altitude per flight. A route that needs neither comes out unchanged.
+//! altitude per flight. A route that needs neither comes out unchanged. Last,
+//! the validator reads each flight and whatever it flags becomes a warning.
 
-use crate::mission_v2::{CompiledMission, Flight};
+use crate::geo::LatLon;
+use crate::mission_v2::{CompiledMission, Flight, to_validator_mission};
 use crate::modifiers::split::{Split, SplitContext, split_by_battery};
 use crate::patterns::{CompileInput, Limits};
 use crate::transit::{TransitContext, add_transit};
-use crate::validate::AglLimits;
+use crate::validate::{AglLimits, Constraints, Site, validate};
+use std::collections::BTreeMap;
 
 const DEFAULT_MAX_AGL_M: f64 = 120.0;
 
@@ -42,7 +45,71 @@ pub(crate) fn finish(
             warnings: vec![],
         },
     };
-    assemble(route, split, &ctx, input.max_waypoints)
+    let mut route = assemble(route, split, &ctx, input.max_waypoints)?;
+    let found = violations(&route, &ctx, &limits, input.spec.speed_mps());
+    route.warnings.extend(found);
+    Ok(route)
+}
+
+/// One warning per violation code over all flights, against the site's limits
+/// (the transit defaults where it gave none). Routes are not changed.
+fn violations(
+    route: &CompiledMission,
+    ctx: &TransitContext,
+    limits: &Limits,
+    speed_mps: f64,
+) -> Vec<String> {
+    let mut site = open_site(ctx.home);
+    let c = &mut site.constraints;
+    c.ceiling_m = limits.ceiling_m.unwrap_or(c.ceiling_m);
+    c.max_leg_m = limits.max_leg_m.unwrap_or(c.max_leg_m);
+    if let Some(b) = limits.battery {
+        c.battery_wh = b.battery_wh;
+        c.cruise_power_w = b.cruise_power_w;
+        c.reserve_pct = b.reserve_pct;
+    }
+    // code -> (how often, the first one)
+    let mut found = BTreeMap::new();
+    let flights = route.flight_slices();
+    for (i, flight) in flights.iter().enumerate() {
+        let mission = to_validator_mission(flight, speed_mps);
+        for v in validate(&mission, &site, Some((ctx.terrain, ctx.agl))).violations {
+            let first = || match flights.len() {
+                1 => v.detail.clone(),
+                _ => format!("flight {}: {}", i + 1, v.detail),
+            };
+            found.entry(v.code).or_insert_with(|| (0, first())).0 += 1;
+        }
+    }
+    found
+        .into_iter()
+        .map(|(code, (n, first))| format!("route breaks {} ({n}x), first: {first}", code.name()))
+        .collect()
+}
+
+/// A site that nothing breaks: callers set the limits they want checked.
+pub(crate) fn open_site(home: LatLon) -> Site {
+    let corner = LatLon::new;
+    Site {
+        home,
+        constraints: Constraints {
+            // the whole world, so no waypoint produces a geofence violation
+            geofence: vec![
+                corner(-90.0, -180.0),
+                corner(-90.0, 180.0),
+                corner(90.0, 180.0),
+                corner(90.0, -180.0),
+            ],
+            no_fly: vec![],
+            ceiling_m: f64::MAX,
+            min_alt_m: f64::MIN,
+            max_waypoints: usize::MAX,
+            max_leg_m: f64::MAX,
+            battery_wh: f64::MAX,
+            cruise_power_w: 0.0,
+            reserve_pct: 0.0,
+        },
+    }
 }
 
 /// Transit per flight, then one numbered waypoint list.
@@ -134,7 +201,7 @@ fn transit_context<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::geo::{Enu, LatLon};
+    use crate::geo::Enu;
     use crate::mission_v2::{Action, EngineWaypoint};
     use crate::terrain::Terrain;
 

@@ -49,7 +49,7 @@ Common: { pattern, altitude: {mode: agl|amsl|rel_home, value_m} | {gsd_cm},
           speed_mps, camera?, gimbal?: {pitch_deg, mode}, trigger?: distance|time|per_waypoint,
           terrain_follow: bool, modifiers?: {split_by_battery?, partition?: {drones}} }
 CompileInput = { spec, home, site_pack_id | terrain, max_waypoints,
-                 limits?: {min_agl_m?, max_agl_m?, ceiling_m?, battery?: {battery_wh, cruise_power_w, reserve_pct}} }
+                 limits?: {min_agl_m?, max_agl_m?, ceiling_m?, max_leg_m?, battery?: {battery_wh, cruise_power_w, reserve_pct}} }
 CompiledMission = { pattern, waypoints: EngineWaypoint[], meta, warnings, envelope?, flights? }
 Flight = { first, count, transit_out, transit_back, resume_index }
 EngineWaypoint = { id, lat, lon, alt_amsl_m, alt_agl_m, alt_rel_home_m, action, gimbal?, hold_s? }

@@ -9,6 +9,7 @@ use crate::patterns::{
     Altitude, AltitudeMode, Modifiers, Trigger, heading, in_range, overlap, ring,
 };
 use crate::terrain::Terrain;
+use crate::validate::lowest_clearance;
 use std::collections::BTreeMap;
 
 pattern_params! {
@@ -240,22 +241,13 @@ impl Lift<'_> {
             .collect();
 
         if !self.terrain.is_flat() {
-            // sample along legs, not just at waypoints: a hill can sit mid-leg
+            // the legs, not just the waypoints: a ridge can sit mid-leg
+            let ll = |w: &EngineWaypoint| LatLon::new(w.lat, w.lon);
             let min_agl = waypoints
                 .windows(2)
-                .flat_map(|w| {
+                .map(|w| {
                     let (a, b) = (&w[0], &w[1]);
-                    let d = haversine_m(LatLon::new(a.lat, a.lon), LatLon::new(b.lat, b.lon));
-                    let n = (d / 10.0).ceil().max(1.0) as usize;
-                    (0..=n).map(move |i| {
-                        let f = i as f64 / n as f64;
-                        let p = LatLon::new(
-                            a.lat + (b.lat - a.lat) * f,
-                            a.lon + (b.lon - a.lon) * f,
-                        );
-                        a.alt_amsl_m + (b.alt_amsl_m - a.alt_amsl_m) * f
-                            - self.terrain.elevation(p)
-                    })
+                    lowest_clearance(self.terrain, ll(a), a.alt_amsl_m, ll(b), b.alt_amsl_m)
                 })
                 .fold(f64::MAX, f64::min);
             if min_agl < 0.8 * self.agl {

@@ -212,6 +212,9 @@ pub struct Limits {
     /// Altitude above home. Default: none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling_m: Option<f64>,
+    /// Longest leg allowed. Default: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_leg_m: Option<f64>,
     /// Needed by `modifiers.split_by_battery`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub battery: Option<Battery>,
@@ -234,6 +237,8 @@ impl Limits {
         ] {
             v.map_or(Ok(()), |v| in_range(name, v, 0.0, 9000.0))?;
         }
+        self.max_leg_m
+            .map_or(Ok(()), |v| positive_up_to("limits.max_leg_m", v, 100_000.0))?;
         if let Some(b) = self.battery {
             positive_up_to("limits.battery.battery_wh", b.battery_wh, 100_000.0)?;
             positive_up_to("limits.battery.cruise_power_w", b.cruise_power_w, 100_000.0)?;

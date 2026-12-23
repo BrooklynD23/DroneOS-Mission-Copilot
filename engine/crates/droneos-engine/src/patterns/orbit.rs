@@ -77,6 +77,7 @@ impl Orbit {
 pub(crate) mod route {
     use crate::camera::Camera;
     use crate::geo::{Enu, LatLon, haversine_m};
+    use crate::geo_utm::UTM_MAX_M;
     use crate::mission_v2::{Action, CompiledMission, EngineWaypoint, Gimbal, GimbalMode};
     use crate::patterns::{Altitude, AltitudeMode, Modifiers, Trigger};
     use crate::terrain::Terrain;
@@ -131,6 +132,22 @@ pub(crate) mod route {
         .filter(|(set, _)| *set)
         .map(|(_, name)| format!("{name} is not applied by this pattern yet"))
         .collect()
+    }
+
+    /// The corridor patterns' `UTM_MAX_M` for routes through drawn points.
+    pub(crate) fn check_length(enu: &Enu, nodes: &[Node]) -> Result<(), String> {
+        let length: f64 = nodes
+            .windows(2)
+            .map(|w| haversine_m(enu.to_ll(w[0].xy), enu.to_ll(w[1].xy)))
+            .sum();
+        if length > UTM_MAX_M {
+            return Err(format!(
+                "route is {:.1} km long; routes are limited to {:.0} km, split it",
+                length / 1000.0,
+                UTM_MAX_M / 1000.0
+            ));
+        }
+        Ok(())
     }
 
     pub(crate) struct Route<'a> {
