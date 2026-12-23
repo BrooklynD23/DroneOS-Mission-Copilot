@@ -46,3 +46,7 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+a {
+  color: var(--focus);
+}

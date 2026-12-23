@@ -31,6 +31,12 @@ pub struct Output {
     pub sigma_m: f64,
     /// Estimated velocity, east, north, up.
     pub velocity_mps: [f64; 3],
+    /// What the executive saw when it chose `rung` (for replay evidence).
+    pub conditions: Conditions,
+    /// Battery percent the guard estimates it takes to fly home from here.
+    pub home_pct: f64,
+    /// The guard replaced the executive's command.
+    pub guarded: bool,
 }
 
 /// Drop non-finite readings and unusable fixes, so none can poison the filter.
@@ -277,29 +283,27 @@ impl Onboard {
         let next = plan.as_ref().and_then(|p| p.route.first());
         let home_pct = self.guard.energy_pct(pos, self.home, agl);
         let site = self.guard.landing_site(pos, f.battery_pct, agl);
-        let rung = self.exec.step(
-            &Conditions {
-                unflyable: self.health.unflyable,
-                lost: !(sigma <= self.env.sigma_max_m),
-                sigma_near: sigma > 0.8 * self.env.sigma_max_m,
-                home_reachable: f.battery_pct >= home_pct,
-                site_reachable: site.is_some(),
-                battery_at_floor: f.battery_pct <= self.env.battery_floor.margin_pct + home_pct,
-                link_expired: f.link_age_s >= self.env.t_link_max_s,
-                link_lost: self.health.link == Link::Lost,
-                cross_check_lost: self.health.cross_check_lost,
-                holding_cheaper: next.is_some_and(|w| {
-                    haversine_m(self.home, LatLon::new(w.lat, w.lon)) > haversine_m(self.home, pos)
-                }),
-                must_skip: plan.as_ref().is_some_and(|p| !p.skipped.is_empty()),
-                nothing_left: kept.is_empty(),
-                degraded: self.health.gnss != Gnss::Good
-                    || self.health.thrust_degraded
-                    || self.health.imu_bad
-                    || self.health.link == Link::Intermittent,
-            },
-            &self.env.allowed,
-        );
+        let conditions = Conditions {
+            unflyable: self.health.unflyable,
+            lost: !(sigma <= self.env.sigma_max_m),
+            sigma_near: sigma > 0.8 * self.env.sigma_max_m,
+            home_reachable: f.battery_pct >= home_pct,
+            site_reachable: site.is_some(),
+            battery_at_floor: f.battery_pct <= self.env.battery_floor.margin_pct + home_pct,
+            link_expired: f.link_age_s >= self.env.t_link_max_s,
+            link_lost: self.health.link == Link::Lost,
+            cross_check_lost: self.health.cross_check_lost,
+            holding_cheaper: next.is_some_and(|w| {
+                haversine_m(self.home, LatLon::new(w.lat, w.lon)) > haversine_m(self.home, pos)
+            }),
+            must_skip: plan.as_ref().is_some_and(|p| !p.skipped.is_empty()),
+            nothing_left: kept.is_empty(),
+            degraded: self.health.gnss != Gnss::Good
+                || self.health.thrust_degraded
+                || self.health.imu_bad
+                || self.health.link == Link::Intermittent,
+        };
+        let rung = self.exec.step(&conditions, &self.env.allowed);
         let fly = next.map(|w| (LatLon::new(w.lat, w.lon), w.alt_agl_m));
         let proposed = match rung {
             Rung::Continue | Rung::ContinueDegraded | Rung::SkipSegment => {
@@ -348,6 +352,9 @@ impl Onboard {
             proposed,
         );
         Output {
+            conditions,
+            home_pct,
+            guarded: command != proposed,
             command,
             rung,
             health: self.health,

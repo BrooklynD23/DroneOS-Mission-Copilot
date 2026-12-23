@@ -12,7 +12,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { WebGPURenderer } from "three/webgpu";
-import { fovFor } from "../lib/view3d/camera";
+import { fovFor, type View, viewFor } from "../lib/view3d/camera";
 import { type Drone, dronePoses } from "../lib/view3d/route";
 import {
   attributionLines,
@@ -24,12 +24,15 @@ import {
   poseAttribute,
   type SceneInput,
 } from "../lib/view3d/scene";
+import { ribbonObjects, swarmRibbons, type Track } from "../lib/view3d/swarm";
 import { TOKENS } from "../lib/view3d/tokens";
 import styles from "./Mission3D.module.css";
 
 export type Mission3DProps = Omit<SceneInput, "layerId"> & {
   /** Replay tracks, one per drone; empty without a replay. */
   drones: readonly Drone[];
+  /** Flown tracks drawn as one labelled ribbon per drone (swarm replay). */
+  tracks?: readonly Track[];
   /** Replay time, seconds. */
   t: number;
 };
@@ -61,6 +64,14 @@ function makeLabel(text: string, color: string): Sprite {
   return sprite;
 }
 
+// At viewFor's distance the nearest tracks are cut off.
+const backedOff = (view: View): View => ({
+  ...view,
+  position: view.target.map(
+    (t, i) => t + 1.5 * ((view.position[i] ?? t) - t),
+  ) as View["position"],
+});
+
 type Stage = {
   scene: Scene;
   camera: PerspectiveCamera;
@@ -76,7 +87,8 @@ export function Mission3D(props: Mission3DProps) {
     null,
   );
   const framed = useRef("");
-  const { site, home, geofence, noFly, area, waypoints, violations } = props;
+  const { site, home, geofence, noFly, area, waypoints, violations, tracks } =
+    props;
 
   // Renderer lifecycle. WebGPURenderer falls back to WebGL 2 by itself.
   useEffect(() => {
@@ -150,6 +162,11 @@ export function Mission3D(props: Mission3DProps) {
     [site, home, geofence, noFly, area, waypoints, violations, layerId],
   );
 
+  const ribbons = useMemo(
+    () => swarmRibbons(tracks ?? [], data.frame),
+    [tracks, data.frame],
+  );
+
   useEffect(() => {
     if (!stage) return;
     const loader = new TextureLoader();
@@ -157,13 +174,19 @@ export function Mission3D(props: Mission3DProps) {
       makeLabel,
       loadTexture: (url) => loader.load(url),
     });
+    next.add(ribbonObjects(ribbons, makeLabel));
     stage.scene.add(next);
     setGroup(next);
     // Frame the geofence once; later edits keep the operator's viewpoint.
     const key = `${site?.site.id}:${home.lat},${home.lon}`;
     if (framed.current !== key) {
       framed.current = key;
-      const view = openingView(data);
+      // Flown tracks are far smaller than the fence, so frame them if given.
+      const view = ribbons.length
+        ? backedOff(
+            viewFor(new Float32Array(ribbons.flatMap((r) => [...r.positions]))),
+          )
+        : openingView(data);
       stage.camera.position.set(...view.position);
       stage.camera.near = view.near;
       stage.camera.far = view.far;
@@ -174,7 +197,7 @@ export function Mission3D(props: Mission3DProps) {
       stage.scene.remove(next);
       disposeObjects(next);
     };
-  }, [stage, data, site, home]);
+  }, [stage, data, ribbons, site, home]);
 
   const poses = dronePoses(props.drones, props.t, data.frame);
   useEffect(() => {
@@ -192,6 +215,7 @@ export function Mission3D(props: Mission3DProps) {
       data-testid="mission-3d"
       data-ready={group !== null}
       data-drones={poseAttribute(poses)}
+      data-tracks={ribbons.map((r) => r.id).join(" ")}
     >
       <div ref={host} className={styles.canvas} />
       <p className={styles.badge}>3D PREVIEW</p>

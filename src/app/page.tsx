@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { MissionApp } from "@/components/MissionApp";
 import { DEFAULT_TILE_URL } from "@/lib/env";
 import { listScenarios } from "@/lib/scenarios";
@@ -11,6 +12,9 @@ export default function Home() {
       </a>
       <header className={styles.header}>
         <h1 className={styles.productName}>DroneOS Mission Copilot</h1>
+        <nav aria-label="Pages">
+          <Link href="/experiments">Experiments</Link>
+        </nav>
       </header>
       <main className={styles.main}>
         <MissionApp

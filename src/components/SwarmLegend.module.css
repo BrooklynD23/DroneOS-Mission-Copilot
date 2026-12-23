@@ -1,0 +1,29 @@
+.legend {
+  display: grid;
+  gap: var(--space-xs);
+  font-size: 0.85rem;
+}
+
+.list,
+.events {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.list li {
+  display: flex;
+  gap: var(--space-sm);
+  align-items: center;
+}
+
+.list svg {
+  flex: none;
+}
+
+.key {
+  margin: 0;
+  color: var(--muted);
+}

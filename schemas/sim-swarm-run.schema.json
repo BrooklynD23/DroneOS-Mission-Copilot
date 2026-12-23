@@ -1,0 +1,731 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "label": {
+      "type": "string",
+      "const": "TIER A SIM"
+    },
+    "engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interface_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "schedule_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "envelope": {
+      "type": "object",
+      "properties": {
+        "hard_fence": {
+          "minItems": 3,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "no_fly": {
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "ring": {
+                "minItems": 3,
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "lat": {
+                      "type": "number",
+                      "minimum": -90,
+                      "maximum": 90
+                    },
+                    "lon": {
+                      "type": "number",
+                      "minimum": -180,
+                      "maximum": 180
+                    }
+                  },
+                  "required": [
+                    "lat",
+                    "lon"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "ring"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "agl_band_m": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 500
+            },
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 500
+            }
+          ],
+          "items": false,
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "battery_floor": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "const": "dynamic_rth"
+            },
+            "margin_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 90
+            }
+          },
+          "required": [
+            "mode",
+            "margin_pct"
+          ],
+          "additionalProperties": false
+        },
+        "t_link_max_s": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 3600
+        },
+        "sigma_max_m": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 100
+        },
+        "landing_sites": {
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "allowed": {
+          "minItems": 1,
+          "maxItems": 7,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "continue_degraded",
+              "skip_segment",
+              "hold_for_link",
+              "rth",
+              "land_site",
+              "land_now"
+            ]
+          }
+        },
+        "objective_priority": {
+          "maxItems": 999,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        }
+      },
+      "required": [
+        "hard_fence",
+        "no_fly",
+        "agl_band_m",
+        "battery_floor",
+        "t_link_max_s",
+        "sigma_max_m",
+        "landing_sites",
+        "allowed",
+        "objective_priority"
+      ],
+      "additionalProperties": false
+    },
+    "duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "faults": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "t_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "drone_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "group": {
+                "type": "string",
+                "const": "comms"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "link_loss",
+                  "burst_loss",
+                  "latency",
+                  "corruption",
+                  "d2d_loss"
+                ]
+              },
+              "params": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_s": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "t_s",
+              "drone_id",
+              "group",
+              "kind",
+              "duration_s"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "drone_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "group": {
+                "type": "string",
+                "const": "gnss"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "degraded",
+                  "loss",
+                  "spoofing"
+                ]
+              },
+              "params": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_s": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "t_s",
+              "drone_id",
+              "group",
+              "kind",
+              "duration_s"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "drone_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "group": {
+                "type": "string",
+                "const": "actuator"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "partial_thrust",
+                  "motor_out",
+                  "payload_shift"
+                ]
+              },
+              "params": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_s": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "t_s",
+              "drone_id",
+              "group",
+              "kind",
+              "duration_s"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "drone_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "group": {
+                "type": "string",
+                "const": "sensor"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "compass",
+                  "baro",
+                  "imu",
+                  "camera"
+                ]
+              },
+              "params": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_s": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "t_s",
+              "drone_id",
+              "group",
+              "kind",
+              "duration_s"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "t_s": {
+                "type": "number",
+                "minimum": 0
+              },
+              "drone_id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              },
+              "group": {
+                "type": "string",
+                "const": "power"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "faster_sag"
+                ]
+              },
+              "params": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "duration_s": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "t_s",
+              "drone_id",
+              "group",
+              "kind",
+              "duration_s"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "kind": {
+      "type": "string",
+      "const": "swarm"
+    },
+    "layout_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "arm": {
+      "type": "string",
+      "const": "baseline"
+    },
+    "drones": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "home": {
+            "type": "object",
+            "properties": {
+              "lat": {
+                "type": "number",
+                "minimum": -90,
+                "maximum": 90
+              },
+              "lon": {
+                "type": "number",
+                "minimum": -180,
+                "maximum": 180
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "home"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "cells": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lon": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lon"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "tracks": {
+      "type": "array",
+      "items": {
+        "minItems": 1,
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "t_s": {
+              "type": "number",
+              "minimum": 0
+            },
+            "lat": {
+              "type": "number"
+            },
+            "lon": {
+              "type": "number"
+            },
+            "alt_m": {
+              "type": "number"
+            },
+            "flying": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "t_s",
+            "lat",
+            "lon",
+            "alt_m",
+            "flying"
+          ],
+          "additionalProperties": false
+        }
+      }
+    },
+    "covered_t_s": {
+      "type": "array",
+      "items": {
+        "anyOf": [
+          {
+            "type": "number",
+            "minimum": 0
+          },
+          {
+            "type": "null"
+          }
+        ]
+      }
+    },
+    "ledger": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "t_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "cell": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "drone_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "event": {
+            "type": "string",
+            "enum": [
+              "assigned",
+              "orphaned"
+            ]
+          }
+        },
+        "required": [
+          "t_s",
+          "cell",
+          "drone_id",
+          "event"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "P": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "baseline_record_p": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "breaches": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "collisions": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  },
+  "required": [
+    "label",
+    "engine_version",
+    "interface_version",
+    "scenario_id",
+    "schedule_id",
+    "seed",
+    "envelope",
+    "duration_s",
+    "faults",
+    "kind",
+    "layout_id",
+    "arm",
+    "drones",
+    "cells",
+    "tracks",
+    "covered_t_s",
+    "ledger",
+    "P",
+    "baseline_record_p",
+    "breaches",
+    "collisions"
+  ],
+  "additionalProperties": false
+}

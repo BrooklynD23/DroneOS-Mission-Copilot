@@ -1,0 +1,30 @@
+{
+  "id": "replay_demo",
+  "held_out": false,
+  "events": [
+    {
+      "drone_id": "d1",
+      "t_s": 15,
+      "duration_s": 25,
+      "group": "gnss",
+      "kind": "loss",
+      "params": {}
+    },
+    {
+      "drone_id": "d1",
+      "t_s": 30,
+      "duration_s": null,
+      "group": "comms",
+      "kind": "link_loss",
+      "params": {}
+    },
+    {
+      "drone_id": "d1",
+      "t_s": 60,
+      "duration_s": null,
+      "group": "actuator",
+      "kind": "motor_out",
+      "params": { "motor": 2 }
+    }
+  ]
+}

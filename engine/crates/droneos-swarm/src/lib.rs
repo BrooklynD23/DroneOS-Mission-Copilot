@@ -24,6 +24,7 @@
 mod auction;
 mod cells;
 mod episode;
+pub mod replay;
 mod spec;
 
 pub use auction::{Bidder, auction};

@@ -53,7 +53,7 @@ function lastAtOrBefore(items: readonly { t_s: number }[], t: number): number {
 }
 
 export function sampleAt(
-  samples: readonly TelemetrySample[],
+  samples: readonly (Position & Pick<TelemetrySample, "t_s">)[],
   t: number,
 ): Position | undefined {
   if (samples.length === 0) return undefined;

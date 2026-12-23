@@ -7,7 +7,8 @@ use std::io::Write;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: droneos-harness sweep --ci [--arm onboard|px4_default] [--out runs.jsonl]
-       droneos-harness sweep --scenario <json> --schedules <json> --seeds 0..N --arm <arm> --out runs.jsonl";
+       droneos-harness sweep --scenario <json> --schedules <json> --seeds 0..N --arm <arm> --out runs.jsonl
+       droneos-harness replay --out fault.json";
 
 fn read<T: serde::de::DeserializeOwned>(path: &str) -> Result<T, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
@@ -124,8 +125,28 @@ fn summary(records: &[RunRecord], schedules: &[FaultSchedule]) {
     }
 }
 
+/// `replay --out <file>`: the app's committed fault replay.
+fn replay(args: &[String]) -> ExitCode {
+    let done = match args {
+        [flag, path] if flag == "--out" => droneos_harness::replay::demo_fault_replay()
+            .and_then(|r| serde_json::to_string(&r).map_err(|e| e.to_string()))
+            .and_then(|text| std::fs::write(path, text + "\n").map_err(|e| format!("{path}: {e}"))),
+        _ => Err(USAGE.into()),
+    };
+    match done {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            ExitCode::from(2)
+        }
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(String::as_str) == Some("replay") {
+        return replay(&args[1..]);
+    }
     let done = parse(&args).and_then(|(jobs, schedules, out)| {
         let records = sweep(&jobs)?;
         if let Some(path) = &out {

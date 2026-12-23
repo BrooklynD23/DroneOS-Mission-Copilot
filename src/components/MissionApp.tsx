@@ -47,6 +47,7 @@ import { PlanPanel } from "./PlanPanel";
 import { ReplayPlayer } from "./ReplayPlayer";
 import { ReportPanel } from "./ReportPanel";
 import { ReviewPanel } from "./ReviewPanel";
+import { SimRuns } from "./SimRuns";
 import { SpecPanel } from "./SpecPanel";
 
 const MapView = dynamic(() => import("./MapView").then((m) => m.MapView), {
@@ -597,6 +598,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           )}
         </section>
       </div>
+      <SimRuns />
     </div>
   );
 }

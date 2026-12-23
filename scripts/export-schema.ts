@@ -14,6 +14,7 @@ import { CompiledMission } from "@/lib/schema/mission-v2";
 import { ReplayManifest, TelemetrySample } from "@/lib/schema/replay";
 import { Report } from "@/lib/schema/report";
 import { Scenario } from "@/lib/schema/scenario";
+import { FaultRun, SwarmRun } from "@/lib/schema/sim-run";
 import { MissionSpec } from "@/lib/schema/spec";
 
 const OUT_DIR = join(dirname(fileURLToPath(import.meta.url)), "..", "schemas");
@@ -27,6 +28,8 @@ const TARGETS = [
   ["spec", MissionSpec],
   ["envelope", Envelope],
   ["compiled-mission", CompiledMission],
+  ["sim-fault-run", FaultRun],
+  ["sim-swarm-run", SwarmRun],
   ["interface-01/swarm-scenario", SwarmScenario],
   ["interface-01/fault-event", FaultEvent],
   ["interface-01/fault-schedule", FaultSchedule],

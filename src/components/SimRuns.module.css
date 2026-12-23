@@ -1,0 +1,161 @@
+.runs {
+  grid-column: 1 / -1;
+  padding: var(--space-md);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.runs h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.buttons button[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.body {
+  display: grid;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+}
+
+@media (min-width: 1024px) {
+  .body {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+  }
+}
+
+.views {
+  display: flex;
+  gap: var(--space-sm);
+  margin: 0 0 var(--space-xs);
+  border: 0;
+  padding: 0;
+}
+
+.views legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.view3d {
+  display: flex;
+  flex-direction: column;
+  height: clamp(20rem, 60dvh, 32rem);
+}
+
+.view3d > section {
+  flex: 1;
+}
+
+.side {
+  display: grid;
+  gap: var(--space-sm);
+  align-content: start;
+}
+
+.badge {
+  margin: 0;
+  font-weight: 600;
+}
+
+.scrub {
+  width: 100%;
+}
+
+.note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.decisions {
+  display: grid;
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.decisions p {
+  margin: var(--space-xs) 0 0;
+}
+
+.plan {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.plan text {
+  fill: var(--fg);
+  font-size: 13px;
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+}
+
+.plan text.cellText {
+  font-size: 9px;
+}
+
+.plan text.dropout {
+  fill: var(--bad);
+  font-weight: 700;
+}
+
+.fence {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: 2;
+  stroke-dasharray: 8 4;
+}
+
+.nofly {
+  fill: none;
+  stroke: var(--bad);
+  stroke-width: 3;
+}
+
+.route {
+  fill: none;
+  stroke: var(--muted);
+  stroke-dasharray: 3 5;
+}
+
+.flown {
+  fill: none;
+  stroke: var(--focus);
+  stroke-width: 2.5;
+}
+
+.drone {
+  fill: var(--warn);
+  stroke: var(--bg);
+}
+
+.cell {
+  stroke: var(--muted);
+}
+
+.arrow {
+  stroke: var(--fg);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 3;
+  color: var(--fg);
+}

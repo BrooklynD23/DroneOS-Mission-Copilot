@@ -8,6 +8,7 @@ import { CompiledMission } from "./mission-v2";
 import { ReplayManifest, TelemetrySample } from "./replay";
 import { Report } from "./report";
 import { Scenario } from "./scenario";
+import { FaultRun, SwarmRun } from "./sim-run";
 import { MissionSpec } from "./spec";
 
 const SCHEMAS_DIR = join(process.cwd(), "schemas");
@@ -21,6 +22,8 @@ const EXPORTED = {
   "spec.schema.json": MissionSpec,
   "envelope.schema.json": Envelope,
   "compiled-mission.schema.json": CompiledMission,
+  "sim-fault-run.schema.json": FaultRun,
+  "sim-swarm-run.schema.json": SwarmRun,
 } as const;
 
 function freshExport(schema: z.ZodType): string {

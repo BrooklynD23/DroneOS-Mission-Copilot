@@ -1,0 +1,54 @@
+.timeline {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.now {
+  margin: 0;
+  font-weight: 700;
+}
+
+.head {
+  margin: var(--space-xs) 0 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.rows,
+.rungs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.rungs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.track {
+  position: relative;
+  display: block;
+  height: 0.4rem;
+  border: 1px solid var(--line);
+}
+
+.track span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--warn);
+}
+
+.rows button,
+.rungs button {
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}

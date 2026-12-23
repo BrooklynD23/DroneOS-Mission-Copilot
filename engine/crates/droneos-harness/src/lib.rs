@@ -15,6 +15,7 @@
 
 mod autopilot;
 pub mod policy_arm;
+pub mod replay;
 pub mod sweep;
 
 pub use sweep::{Job, ci_jobs, preset_scenarios, preset_schedules, sweep};
@@ -96,6 +97,17 @@ pub enum Arm {
     /// Emulation of `NAV_DLL_ACT`=RTH and descend-on-position-loss, not PX4.
     Px4Default,
 }
+
+/// Names of `Rung`, in its order.
+const RUNGS: [&str; 7] = [
+    "continue",
+    "continue_degraded",
+    "skip_segment",
+    "hold_for_link",
+    "rth",
+    "land_site",
+    "land_now",
+];
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct BreachDetail {
@@ -615,15 +627,6 @@ impl Env {
     }
 
     pub fn record(&self) -> RunRecord {
-        const RUNGS: [&str; 7] = [
-            "continue",
-            "continue_degraded",
-            "skip_segment",
-            "hold_for_link",
-            "rth",
-            "land_site",
-            "land_now",
-        ];
         RunRecord {
             label: droneos_sim::LABEL,
             scenario_id: self.scn.id.clone(),

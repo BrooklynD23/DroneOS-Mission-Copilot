@@ -25,7 +25,13 @@ export type RouteData = {
   drops: Float32Array;
   markers: Marker[];
 };
-export type Drone = { id: string; samples: readonly TelemetrySample[] };
+export type Drone = {
+  id: string;
+  samples: readonly Pick<
+    TelemetrySample,
+    "t_s" | "lat" | "lon" | "alt_m" | "battery_pct"
+  >[];
+};
 export type DronePose = {
   id: string;
   position: Vec3;
