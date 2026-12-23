@@ -25,6 +25,20 @@ pub struct Output {
     pub sigma_m: f64,
 }
 
+/// Drop non-finite readings and unusable fixes, so none can poison the filter.
+fn sanitize(f: &SensorFrame) -> SensorFrame {
+    let finite = |p: LatLon| p.lat.is_finite() && p.lon.is_finite();
+    let mut f = f.clone();
+    f.gnss = f
+        .gnss
+        .filter(|g| finite(g.pos) && g.accuracy_m.is_finite() && g.accuracy_m > 0.0);
+    f.vio_delta_m = f.vio_delta_m.filter(|d| d.iter().all(|v| v.is_finite()));
+    f.agl_m = f.agl_m.filter(|a| a.is_finite());
+    f.neighbours
+        .retain(|n| finite(n.pos) && n.range_m.is_finite());
+    f
+}
+
 pub struct Onboard {
     env: Envelope,
     home: LatLon,
@@ -79,18 +93,27 @@ impl Onboard {
 
     /// Fuse one frame; returns horizontal position, height above home and sigma.
     fn estimate(&mut self, f: &SensorFrame) -> ([f64; 2], f64, f64) {
-        let dt = self.t_s.map_or(0.0, |t| (f.t_s - t).max(0.0));
-        self.t_s = Some(f.t_s);
-        let up = f.baro_amsl_m - self.terrain.elevation(self.home);
+        // `f` is already sanitized, except baro, accel and time
+        let t_s = Some(f.t_s).filter(|t| t.is_finite()).or(self.t_s);
+        let dt = self.t_s.zip(t_s).map_or(0.0, |(a, b)| (b - a).max(0.0));
+        self.t_s = t_s;
+        let baro = Some(f.baro_amsl_m).filter(|b| b.is_finite());
+        let up = baro.map(|b| b - self.terrain.elevation(self.home));
         let first = self.ekf.is_none();
         let ekf = self.ekf.get_or_insert_with(|| {
             let (xy, var) = f.gnss.map_or(([0.0; 2], 25.0), |g| {
                 (self.enu.to_xy(g.pos), g.accuracy_m.powi(2))
             });
-            Ekf::new([xy[0], xy[1], up], var)
+            Ekf::new([xy[0], xy[1], up.unwrap_or(0.0)], var)
         });
-        ekf.predict(dt, f.accel_enu_mps2);
-        ekf.update(2, up, 1.0);
+        ekf.predict(
+            dt,
+            f.accel_enu_mps2
+                .map(|a| if a.is_finite() { a } else { 0.0 }),
+        );
+        if let Some(up) = up {
+            ekf.update(2, up, 1.0);
+        }
         let step = match f.vio_delta_m {
             Some(d) => {
                 if dt > 0.0 {
@@ -103,9 +126,12 @@ impl Onboard {
         };
         self.odom = [self.odom[0] + step[0], self.odom[1] + step[1]];
 
+        self.vio
+            .advance(self.odom, if f.vio_delta_m.is_none() { dt } else { 0.0 });
+
         // terrain match, searched around the current estimate
-        if let Some(agl) = f.agl_m
-            && self.matcher.push(self.odom, f.baro_amsl_m - agl)
+        if let (Some(agl), Some(baro)) = (f.agl_m, baro)
+            && self.matcher.push(self.odom, baro - agl)
         {
             let shift = [ekf.x[0] - self.odom[0], ekf.x[1] - self.odom[1]];
             self.health.terrain = self.matcher.solve_from(&self.terrain, &self.enu, shift);
@@ -128,7 +154,7 @@ impl Onboard {
                 });
                 let by_vio = f
                     .vio_delta_m
-                    .and_then(|_| self.vio.check(f.t_s, z, self.odom, g.accuracy_m));
+                    .and_then(|_| self.vio.check(t_s?, z, self.odom, g.accuracy_m));
                 let by_terrain = matches!(self.health.terrain, Match::Fix { offset }
                     if offset[0].hypot(offset[1]) > TERRAIN_SPOOF_M.max(limit));
                 if by_neighbour || by_vio.is_some() || by_terrain {
@@ -144,6 +170,9 @@ impl Onboard {
                     if g.accuracy_m > self.env.sigma_max_m / 2.0 {
                         Gnss::Degraded
                     } else {
+                        if f.vio_delta_m.is_some() {
+                            self.vio.anchor(z, self.odom);
+                        }
                         Gnss::Good
                     }
                 }
@@ -164,6 +193,7 @@ impl Onboard {
     }
 
     pub fn step(&mut self, f: &SensorFrame) -> Output {
+        let f = &sanitize(f);
         let (xy, up, sigma) = self.estimate(f);
         let pos = self.enu.to_ll(xy);
         (self.health.unflyable, self.health.thrust_degraded) =

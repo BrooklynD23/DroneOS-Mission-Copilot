@@ -16,7 +16,7 @@
 | WAVE-11 llm-spec-export | passed | gate ok 2026-12-23; review blockers checked by gate rerun; e2e 16/16 by the fix agent; export files not opened in QGC or DJI; E1 not run |
 | WAVE-12 viewer | passed | gate ok 2026-12-23; review blocker checked by rerun; e2e 21/21 by the fix agent; T12.3 deferred (no key); Chromium only, no real GPU |
 | WAVE-13 structure-3d | passed | gate ok 2026-12-23; review blocker checked by tests that fail without the fix; coverage view not wired (app loads no mesh) |
-| WAVE-14 tier-a-onboard | planned | — |
+| WAVE-14 sim-onboard | passed | gate ok 2026-12-23; 3 review blockers fixed with tests; Tier A sim only, not run closed-loop with onboard |
 | WAVE-15 harness-swarm | planned | — |
 | WAVE-16 swarm-research-api | planned | — |
 | WAVE-17 tier-b-sitl | planned | needs HUMAN-04 |
@@ -38,6 +38,8 @@
 | 2026-10-15 | WAVE-07-e2e-deploy-release.md | blocked-human | HUMAN-02 (Vercel deploy) verification failed.   - Doc: docs/HUMAN-02-vercel-deploy.md   - Command (run from P3-droneos-mission-copilot): test -n "$DEMO_URL" && curl -fsS "$DEMO_URL/api/plan" | grep -q '"live_available"' && curl -fsS -o /dev/null "$DEMO_URL/replays/north-roof/manifest.json"   - Exit code: 1   - Output: none. DEMO_URL is unset in this shell, so the first test fails and curl never runs.   - Cause: HUMAN-02 steps 1-7 (Vercel deploy, export DEMO_URL, GitHub variable) are not done or not exported to this shell.   - Next: deploy on Vercel, export DEMO_URL=https://<project>.vercel.app in your shell profile, rerun the command, then rerun WAVE-07. |
 
 ## Log
+
+- 2026-12-23: WAVE-14 done; see HANDOFF-14-wave.md.
 
 - 2026-12-23: WAVE-13 done; see HANDOFF-13-wave.md.
 

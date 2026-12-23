@@ -125,8 +125,11 @@ impl Guard {
                             agl_m: self.clamp_agl(i.agl_m),
                         };
                     }
-                    // a dog-leg home from the replanner
-                    if matches!(safe, Command::Rth { .. }) {
+                    // a dog-leg home from the replanner: closer, and home from there
+                    // ponytail: a route needing two corners lands instead
+                    if matches!(safe, Command::Rth { to, .. } if self.leg_legal(to, self.home)
+                        && haversine_m(to, self.home) < haversine_m(i.pos, self.home))
+                    {
                         return safe;
                     }
                 }

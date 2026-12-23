@@ -1,6 +1,6 @@
 use droneos_engine::envelope::{BatteryFloor, BatteryFloorMode, Contingency, Envelope, Zone};
 use droneos_engine::geo::{
-    Enu, LatLon, point_in_ring, ring_xy, segment_intersects_ring, segment_within_ring,
+    Enu, LatLon, haversine_m, point_in_ring, ring_xy, segment_intersects_ring, segment_within_ring,
 };
 use droneos_engine::mission_v2::{Action, EngineWaypoint};
 use droneos_engine::terrain::Terrain;
@@ -320,6 +320,26 @@ proptest! {
         for ((e, n), sigma_m, battery_pct, link_age_s, unflyable, cmd) in script {
             let pos = ll(e, n);
             let input = GuardInput { pos, agl_m: 40.0, sigma_m, battery_pct, link_age_s, unflyable };
+            // NaN / inf in every guard input and in the proposed target
+            for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+                let nowhere = LatLon::new(bad, bad);
+                for i in [
+                    GuardInput { pos: nowhere, ..input },
+                    GuardInput { agl_m: bad, sigma_m: bad, ..input },
+                    GuardInput { battery_pct: bad, link_age_s: bad, ..input },
+                ] {
+                    for c in [cmd, Command::Setpoint { to: nowhere, agl_m: bad }] {
+                        match Guard::new(env.clone(), HOME, 0.01, 0.1).check(&i, c) {
+                            Command::Setpoint { to, agl_m } | Command::Rth { to, agl_m } => {
+                                prop_assert!(legal(&env, i.pos) && legal(&env, to));
+                                prop_assert!((10.0..=120.0).contains(&agl_m));
+                            }
+                            Command::Land { site: Some(to) } => prop_assert!(legal(&env, to)),
+                            Command::Land { site: None } | Command::Hold => {}
+                        }
+                    }
+                }
+            }
             // the latched guard, and a fresh one so early latches do not hide cases
             for out in [g.check(&input, cmd), Guard::new(env.clone(), HOME, 0.01, 0.1).check(&input, cmd)] {
             let target = match out {
@@ -337,6 +357,78 @@ proptest! {
             if let Command::Setpoint { agl_m, .. } | Command::Rth { agl_m, .. } = out {
                 prop_assert!((10.0..=120.0).contains(&agl_m));
             }
+            }
+        }
+    }
+}
+
+/// Overwrite one sensor value with `bad`.
+fn poison(f: &mut SensorFrame, field: usize, bad: f64) {
+    let fix = f.gnss.unwrap();
+    let neighbour = |pos, range_m| vec![droneos_onboard::NeighbourRange { pos, range_m }];
+    match field {
+        0 => {
+            f.gnss = Some(GnssFix {
+                pos: LatLon::new(bad, fix.pos.lon),
+                ..fix
+            })
+        }
+        1 => {
+            f.gnss = Some(GnssFix {
+                pos: LatLon::new(fix.pos.lat, bad),
+                ..fix
+            })
+        }
+        2 => {
+            f.gnss = Some(GnssFix {
+                accuracy_m: bad,
+                ..fix
+            })
+        }
+        3 => {
+            f.gnss = Some(GnssFix {
+                accuracy_m: 0.0,
+                ..fix
+            })
+        }
+        4 => {
+            f.gnss = Some(GnssFix {
+                accuracy_m: -1.0,
+                ..fix
+            })
+        }
+        5 => f.baro_amsl_m = bad,
+        6 => f.accel_enu_mps2 = [bad; 3],
+        7 => f.vio_delta_m = Some([bad, 0.0]),
+        8 => f.agl_m = Some(bad),
+        9 => f.neighbours = neighbour(LatLon::new(bad, bad), 10.0),
+        10 => f.neighbours = neighbour(HOME, bad),
+        _ => f.t_s = bad,
+    }
+}
+
+proptest! {
+    #[test]
+    fn non_finite_sensors_never_poison_the_estimate(
+        bad in prop::sample::select(vec![f64::NAN, f64::INFINITY, f64::NEG_INFINITY]),
+        script in prop::collection::vec(0usize..12, 1..12),
+    ) {
+        let env = awkward();
+        let mut o = Onboard::new(env.clone(), HOME, Terrain::default(), airframe(), segments()).unwrap();
+        let mut t = 0.0;
+        let clean = |t| frame(t, 20.0, -20.0);
+        o.step(&clean(t));
+        for field in script.into_iter().map(Some).chain([None, None, None]) {
+            t += 1.0;
+            let mut f = clean(t);
+            if let Some(field) = field {
+                poison(&mut f, field, bad);
+            }
+            let out = o.step(&f);
+            prop_assert!(out.sigma_m.is_finite(), "sigma after {field:?} {bad}");
+            prop_assert!(haversine_m(out.position, ll(20.0, -20.0)) < 5.0, "{:?}", out.position);
+            if let Command::Setpoint { to, .. } | Command::Rth { to, .. } = out.command {
+                prop_assert!(legal(&env, to));
             }
         }
     }
@@ -380,4 +472,147 @@ fn replanner_drops_the_lowest_priority_segment_first() {
     };
     let plan = replan(&req, &segments()).unwrap();
     assert_eq!(plan.skipped, vec!["b".to_string()]);
+}
+
+#[test]
+fn guard_refuses_a_return_leg_that_does_not_lead_home() {
+    // right arm of the U: the straight leg home cuts the notch
+    let input = GuardInput {
+        pos: ll(200.0, 200.0),
+        agl_m: 40.0,
+        sigma_m: 1.0,
+        battery_pct: 90.0,
+        link_age_s: 60.0,
+        unflyable: false,
+    };
+    let check = |x, y| {
+        let to = ll(x, y);
+        let out =
+            Guard::new(awkward(), HOME, 0.01, 0.1).check(&input, Command::Rth { to, agl_m: 40.0 });
+        (out, to)
+    };
+    // farther from home, and home is not reachable from there either
+    let (out, _) = check(250.0, 280.0);
+    assert!(matches!(out, Command::Land { .. }), "{out:?}");
+    // a real dog-leg: closer, with a legal leg home
+    let (out, to) = check(150.0, 20.0);
+    assert_eq!(out, Command::Rth { to, agl_m: 40.0 });
+}
+
+#[test]
+fn slow_spoof_is_caught_against_the_anchor() {
+    let mut o = onboard();
+    let mut detected = None;
+    let mut last = HOME;
+    for t in 0..1500 {
+        // truth stays at the origin; GNSS walks north at 0.3 m/s
+        let out = o.step(&frame(f64::from(t), 0.0, 0.3 * f64::from(t)));
+        if out.health.gnss == Gnss::Spoofed {
+            detected.get_or_insert(t);
+        }
+        last = out.position;
+    }
+    assert!(detected.is_some_and(|t| t <= 40), "{detected:?}");
+    assert!(
+        haversine_m(last, HOME) < 12.0,
+        "{}",
+        haversine_m(last, HOME)
+    );
+}
+
+/// Deterministic standard normal noise.
+struct Noise(u64);
+
+impl Noise {
+    fn uniform(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1);
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+    fn normal(&mut self) -> f64 {
+        let r = (-2.0 * (1.0 - self.uniform()).ln()).sqrt();
+        r * (std::f64::consts::TAU * self.uniform()).cos()
+    }
+}
+
+/// Assumed error model, not measured: VIO with 1 % scale error, 0.5 deg heading
+/// error and 2 cm noise per step; GNSS with 1 m white noise plus a wandering
+/// bias of about 1 m, reporting 1.5 m.
+#[test]
+fn realistic_vio_drift_and_gnss_noise_raise_no_alarm() {
+    for seed in 0..10 {
+        // hover, then a long circuit
+        for speed in [0.0, 5.0] {
+            let mut o = onboard();
+            let mut rng = Noise(seed);
+            let (mut truth, mut bias) = ([0.0f64; 2], [0.0f64; 2]);
+            for t in 0..1500u32 {
+                let a = f64::from(t) * std::f64::consts::TAU / 200.0;
+                let step = if t == 0 {
+                    [0.0; 2]
+                } else {
+                    [speed * a.cos(), speed * a.sin()]
+                };
+                truth = [truth[0] + step[0], truth[1] + step[1]];
+                for b in &mut bias {
+                    *b = 0.99 * *b + 0.14 * rng.normal();
+                }
+                let mut f = frame(
+                    f64::from(t),
+                    truth[0] + bias[0] + rng.normal(),
+                    truth[1] + bias[1] + rng.normal(),
+                );
+                f.gnss = f.gnss.map(|g| GnssFix {
+                    accuracy_m: 1.5,
+                    ..g
+                });
+                let (sin, cos) = 0.5f64.to_radians().sin_cos();
+                f.vio_delta_m = Some([
+                    1.01 * (cos * step[0] - sin * step[1]) + 0.02 * rng.normal(),
+                    1.01 * (sin * step[0] + cos * step[1]) + 0.02 * rng.normal(),
+                ]);
+                let gnss = o.step(&f).health.gnss;
+                assert_ne!(gnss, Gnss::Spoofed, "seed {seed}, speed {speed}, t {t}");
+            }
+        }
+    }
+}
+
+/// Fly east at 5 m/s with GNSS out for t in 30..90; from t = 90 it is `north_m` off.
+fn after_outage(north_m: f64, vio_out: bool) -> Vec<Gnss> {
+    let mut o = onboard();
+    (0..150u32)
+        .map(|t| {
+            let out = (30..90).contains(&t);
+            let off = if t >= 90 { north_m } else { 0.0 };
+            let mut f = frame(f64::from(t), 5.0 * f64::from(t) - 300.0, off);
+            f.vio_delta_m = Some([if t == 0 { 0.0 } else { 5.0 }, 0.0]);
+            if out {
+                f.gnss = None;
+                if vio_out {
+                    f.vio_delta_m = None;
+                }
+            }
+            o.step(&f).health.gnss
+        })
+        .collect()
+}
+
+#[test]
+fn honest_fix_returning_from_an_outage_is_not_flagged() {
+    for vio_out in [false, true] {
+        assert!(!after_outage(0.0, vio_out).contains(&Gnss::Spoofed));
+    }
+}
+
+#[test]
+fn spoofed_fix_returning_from_an_outage_cannot_reanchor() {
+    let seen = after_outage(60.0, false);
+    assert!(
+        seen[90..].iter().all(|&g| g == Gnss::Spoofed),
+        "{:?}",
+        &seen[90..]
+    );
 }
