@@ -1,0 +1,301 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "t_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "drone_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "group": {
+          "type": "string",
+          "const": "comms"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "link_loss",
+            "burst_loss",
+            "latency",
+            "corruption",
+            "d2d_loss"
+          ]
+        },
+        "params": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "t_s",
+        "drone_id",
+        "group",
+        "kind",
+        "duration_s"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "t_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "drone_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "group": {
+          "type": "string",
+          "const": "gnss"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "degraded",
+            "loss",
+            "spoofing"
+          ]
+        },
+        "params": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "t_s",
+        "drone_id",
+        "group",
+        "kind",
+        "duration_s"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "t_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "drone_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "group": {
+          "type": "string",
+          "const": "actuator"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "partial_thrust",
+            "motor_out",
+            "payload_shift"
+          ]
+        },
+        "params": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "t_s",
+        "drone_id",
+        "group",
+        "kind",
+        "duration_s"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "t_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "drone_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "group": {
+          "type": "string",
+          "const": "sensor"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "compass",
+            "baro",
+            "imu",
+            "camera"
+          ]
+        },
+        "params": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "t_s",
+        "drone_id",
+        "group",
+        "kind",
+        "duration_s"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "t_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "drone_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "group": {
+          "type": "string",
+          "const": "power"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "faster_sag"
+          ]
+        },
+        "params": {
+          "anyOf": [
+            {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "duration_s": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "t_s",
+        "drone_id",
+        "group",
+        "kind",
+        "duration_s"
+      ],
+      "additionalProperties": false
+    }
+  ]
+}

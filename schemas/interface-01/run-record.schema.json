@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "scenario_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "schedule_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "layout_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "arm": {
+      "type": "string",
+      "pattern": "^(baseline|learned:[0-9a-f]{64})$"
+    },
+    "engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "P": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "P_pre": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "P_dmg": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "P_t": {
+      "type": "object",
+      "properties": {
+        "dt_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "pre": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "dmg": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "rec": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "required": [
+        "dt_s",
+        "pre",
+        "dmg",
+        "rec"
+      ],
+      "additionalProperties": false
+    },
+    "P_minus_i": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "breaches": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "per_drone": {
+      "type": "array",
+      "items": {}
+    },
+    "telemetry_path": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "scenario_id",
+    "schedule_id",
+    "seed",
+    "layout_id",
+    "arm",
+    "engine_version",
+    "P",
+    "P_pre",
+    "P_dmg",
+    "P_t",
+    "P_minus_i",
+    "breaches",
+    "per_drone",
+    "telemetry_path"
+  ],
+  "additionalProperties": false
+}

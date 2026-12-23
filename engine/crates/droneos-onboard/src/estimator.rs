@@ -4,12 +4,15 @@
 const N: usize = 6;
 /// Acceleration noise density, (m/s^2)^2 s.
 const Q_ACCEL: f64 = 0.25;
+/// Same, when there is no usable accelerometer and velocity is unmodelled.
+const Q_NO_ACCEL: f64 = 9.0;
 
 #[derive(Clone, Debug)]
 pub struct Ekf {
     /// e, n, u, ve, vn, vu
     pub x: [f64; N],
     p: [[f64; N]; N],
+    q_accel: f64,
 }
 
 impl Ekf {
@@ -21,6 +24,7 @@ impl Ekf {
         Self {
             x: [pos[0], pos[1], pos[2], 0.0, 0.0, 0.0],
             p,
+            q_accel: Q_ACCEL,
         }
     }
 
@@ -41,7 +45,20 @@ impl Ekf {
             }
         }
         for k in 0..3 {
-            self.p[k + 3][k + 3] += Q_ACCEL * dt;
+            self.p[k + 3][k + 3] += self.q_accel * dt;
+        }
+    }
+
+    /// Stop trusting the accelerometer input (pass zero from now on).
+    pub fn drop_accel(&mut self) {
+        self.q_accel = Q_NO_ACCEL;
+    }
+
+    /// Admit an error the model does not explain: `var` more on the horizontal
+    /// position and velocity.
+    pub fn inflate(&mut self, var: f64) {
+        for k in [0, 1, 3, 4] {
+            self.p[k][k] += var;
         }
     }
 

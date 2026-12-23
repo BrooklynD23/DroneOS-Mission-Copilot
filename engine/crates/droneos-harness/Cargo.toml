@@ -1,0 +1,16 @@
+[package]
+name = "droneos-harness"
+description = "DroneOS closed-loop harness (TIER A SIM): simulator wired to the onboard runtime, Monte Carlo sweeps. Simulation only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+droneos-engine = { path = "../droneos-engine", default-features = false }
+droneos-onboard = { path = "../droneos-onboard" }
+droneos-sim = { path = "../droneos-sim" }
+rayon = "=1.12.0"
+serde.workspace = true
+serde_json.workspace = true

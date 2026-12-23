@@ -1,0 +1,12 @@
+[package]
+name = "droneos-metrics"
+description = "DroneOS swarm metrics (INTERFACE-01 §4), derived from stored RunRecords."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

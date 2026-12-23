@@ -42,6 +42,8 @@ pub struct Conditions {
     /// Link silent for `t_link_max_s`.
     pub link_expired: bool,
     pub link_lost: bool,
+    /// The independent check on GNSS is gone.
+    pub cross_check_lost: bool,
     /// The next waypoint is farther from home than here.
     pub holding_cheaper: bool,
     /// The replanner had to drop segments.
@@ -62,7 +64,12 @@ impl Executive {
             Rung::LandNow
         } else if !c.home_reachable {
             Rung::LandSite
-        } else if c.link_expired || c.battery_at_floor || c.sigma_near || c.nothing_left {
+        } else if c.link_expired
+            || c.battery_at_floor
+            || c.sigma_near
+            || c.cross_check_lost
+            || c.nothing_left
+        {
             Rung::Rth
         } else if c.link_lost && c.holding_cheaper {
             Rung::HoldForLink

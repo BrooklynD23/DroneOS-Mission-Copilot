@@ -15,3 +15,5 @@ crate-type = ["cdylib"]
 # renamed: this cdylib is itself called droneos_engine (the Python module name)
 engine = { package = "droneos-engine", path = "../droneos-engine" }
 pyo3.workspace = true
+harness = { package = "droneos-harness", path = "../droneos-harness" }
+serde_json.workspace = true

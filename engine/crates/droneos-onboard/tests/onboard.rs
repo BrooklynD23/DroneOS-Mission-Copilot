@@ -616,3 +616,95 @@ fn spoofed_fix_returning_from_an_outage_cannot_reanchor() {
         &seen[90..]
     );
 }
+
+/// Honest GNSS with 1.5 m white noise at 10 Hz (the sim's assumed level), perfect
+/// VIO: single outlier pairs must not latch "Spoofed".
+#[test]
+fn white_gnss_noise_at_10_hz_never_latches_spoofed() {
+    for seed in 0..20 {
+        let mut o = onboard();
+        let mut rng = Noise(seed);
+        for t in 0..3000u32 {
+            let mut f = frame(f64::from(t) * 0.1, 1.5 * rng.normal(), 1.5 * rng.normal());
+            f.gnss = f.gnss.map(|g| GnssFix {
+                accuracy_m: 1.5,
+                ..g
+            });
+            let gnss = o.step(&f).health.gnss;
+            assert_ne!(gnss, Gnss::Spoofed, "seed {seed}, t {t}");
+        }
+    }
+}
+
+/// Fly east at 5 m/s at 10 Hz; `edit` breaks sensors. Returns the last output
+/// and the worst horizontal estimate error.
+fn eastbound(edit: impl Fn(f64, &mut SensorFrame)) -> (droneos_onboard::runtime::Output, f64) {
+    let mut o = onboard();
+    let (mut worst, mut last) = (0.0f64, None);
+    for i in 0..600u32 {
+        let t = f64::from(i) * 0.1;
+        let e = -150.0 + 5.0 * t;
+        let mut f = frame(t, e, -100.0);
+        f.vio_delta_m = Some([if i == 0 { 0.0 } else { 0.5 }, 0.0]);
+        edit(t, &mut f);
+        let out = o.step(&f);
+        worst = worst.max(haversine_m(out.position, ll(e, -100.0)));
+        last = Some(out);
+    }
+    (last.unwrap(), worst)
+}
+
+fn accel_ramp(t: f64, f: &mut SensorFrame) {
+    f.accel_enu_mps2 = [0.5 * (t - 10.0).max(0.0); 3];
+}
+
+#[test]
+fn drifting_accelerometer_is_excluded_and_the_estimate_holds() {
+    let (out, worst) = eastbound(accel_ramp);
+    assert!(out.health.imu_bad);
+    assert!(worst < 8.0, "{worst}");
+    assert_eq!(out.health.gnss, Gnss::Good);
+}
+
+#[test]
+fn healthy_accelerometer_is_kept() {
+    assert!(!eastbound(|_, _| {}).0.health.imu_bad);
+}
+
+#[test]
+fn drifting_accelerometer_without_vio_cannot_stay_confident_and_wrong() {
+    let mut o = onboard();
+    for i in 0..600u32 {
+        let t = f64::from(i) * 0.1;
+        let mut f = frame(t, 0.0, -100.0);
+        f.vio_delta_m = None;
+        accel_ramp(t, &mut f);
+        let out = o.step(&f);
+        let err = haversine_m(out.position, ll(0.0, -100.0));
+        assert!(
+            err < 10.0 || out.sigma_m > 8.0,
+            "t {t}: error {err}, sigma {}",
+            out.sigma_m
+        );
+    }
+}
+
+#[test]
+fn losing_vio_loses_the_gnss_cross_check_and_returns_home() {
+    let (out, _) = eastbound(|t, f| {
+        if t >= 20.0 {
+            f.vio_delta_m = None;
+        }
+    });
+    assert!(out.health.cross_check_lost);
+    assert!(out.rung >= Rung::Rth, "{:?}", out.rung);
+    // a short dropout is ridden out, and a flight that never had VIO is unchanged
+    for (from, to) in [(20.0, 21.0), (0.0, 100.0)] {
+        let (out, _) = eastbound(|t, f| {
+            if (from..to).contains(&t) {
+                f.vio_delta_m = None;
+            }
+        });
+        assert!(!out.health.cross_check_lost);
+    }
+}

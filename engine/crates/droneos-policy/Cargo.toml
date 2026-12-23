@@ -1,0 +1,13 @@
+[package]
+name = "droneos-policy"
+description = "DroneOS learned-arm policy loader (INTERFACE-01 §5). Inference only; outputs are proposals."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+droneos-engine = { path = "../droneos-engine", default-features = false }
+serde.workspace = true
+serde_json.workspace = true

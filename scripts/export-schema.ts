@@ -3,6 +3,12 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { Envelope } from "@/lib/schema/envelope";
+import {
+  FaultEvent,
+  FaultSchedule,
+  RunRecord,
+  SwarmScenario,
+} from "@/lib/schema/interface01";
 import { Mission } from "@/lib/schema/mission";
 import { CompiledMission } from "@/lib/schema/mission-v2";
 import { ReplayManifest, TelemetrySample } from "@/lib/schema/replay";
@@ -21,9 +27,12 @@ const TARGETS = [
   ["spec", MissionSpec],
   ["envelope", Envelope],
   ["compiled-mission", CompiledMission],
+  ["interface-01/swarm-scenario", SwarmScenario],
+  ["interface-01/fault-event", FaultEvent],
+  ["interface-01/fault-schedule", FaultSchedule],
+  ["interface-01/run-record", RunRecord],
 ] as const;
 
-mkdirSync(OUT_DIR, { recursive: true });
 for (const [name, schema] of TARGETS) {
   // io: "input" keeps fields with defaults optional.
   const jsonSchema = z.toJSONSchema(schema, {
@@ -31,6 +40,7 @@ for (const [name, schema] of TARGETS) {
     io: "input",
   });
   const file = join(OUT_DIR, `${name}.schema.json`);
+  mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(jsonSchema, null, 2)}\n`, "utf8");
 }
 console.log(`export-schema: wrote ${TARGETS.length} files to ${OUT_DIR}`);

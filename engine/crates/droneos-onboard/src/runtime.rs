@@ -4,7 +4,7 @@
 use crate::estimator::Ekf;
 use crate::executive::{Conditions, Executive, Rung};
 use crate::guard::{Guard, GuardInput};
-use crate::health::{self, CHI2_GATE, Gnss, Health, Link, VioCheck};
+use crate::health::{self, CHI2_GATE, Gnss, Health, ImuCheck, Link, VioCheck};
 use crate::replanner::{Request, Segment, replan};
 use crate::terrain_match::{Match, TerrainMatcher};
 use crate::types::{Airframe, Command, SensorFrame};
@@ -15,6 +15,12 @@ use droneos_engine::terrain::Terrain;
 const REACHED_M: f64 = 5.0;
 /// Terrain match disagreement that means the fix is false.
 const TERRAIN_SPOOF_M: f64 = 15.0;
+/// VIO dropouts shorter than this are ridden out.
+const VIO_LOSS_S: f64 = 2.0;
+/// The filter may reject fixes this long before it must doubt itself.
+const REJECT_S: f64 = 0.5;
+/// Velocity variance admitted when the accelerometer is condemned, (m/s)^2.
+const BAD_IMU_VAR: f64 = 4.0;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Output {
@@ -50,6 +56,10 @@ pub struct Onboard {
     /// Integrated VIO (falls back to the estimated velocity).
     odom: [f64; 2],
     vio: VioCheck,
+    imu: ImuCheck,
+    /// Time since the last VIO sample, and since the last accepted fix.
+    no_vio_s: f64,
+    rejected_s: f64,
     matcher: TerrainMatcher,
     health: Health,
     exec: Executive,
@@ -83,6 +93,9 @@ impl Onboard {
             ekf: None,
             odom: [0.0; 2],
             vio: VioCheck::default(),
+            imu: ImuCheck::default(),
+            no_vio_s: 0.0,
+            rejected_s: 0.0,
             matcher: TerrainMatcher::default(),
             health: Health::default(),
             exec: Executive::default(),
@@ -106,11 +119,16 @@ impl Onboard {
             });
             Ekf::new([xy[0], xy[1], up.unwrap_or(0.0)], var)
         });
-        ekf.predict(
-            dt,
-            f.accel_enu_mps2
-                .map(|a| if a.is_finite() { a } else { 0.0 }),
-        );
+        let accel = f
+            .accel_enu_mps2
+            .map(|a| if a.is_finite() { a } else { 0.0 });
+        if !self.health.imu_bad && self.imu.disagrees(dt, [accel[0], accel[1]], f.vio_delta_m) {
+            self.health.imu_bad = true;
+            ekf.drop_accel();
+            // velocity built on the bad readings is worthless
+            ekf.inflate(BAD_IMU_VAR);
+        }
+        ekf.predict(dt, if self.health.imu_bad { [0.0; 3] } else { accel });
         if let Some(up) = up {
             ekf.update(2, up, 1.0);
         }
@@ -128,6 +146,13 @@ impl Onboard {
 
         self.vio
             .advance(self.odom, if f.vio_delta_m.is_none() { dt } else { 0.0 });
+        self.no_vio_s = if f.vio_delta_m.is_some() {
+            0.0
+        } else {
+            self.no_vio_s + dt
+        };
+        // latched: whatever a spoofer did while unwatched cannot be ruled out later
+        self.health.cross_check_lost |= self.vio.anchored() && self.no_vio_s >= VIO_LOSS_S;
 
         // terrain match, searched around the current estimate
         if let (Some(agl), Some(baro)) = (f.agl_m, baro)
@@ -163,8 +188,22 @@ impl Onboard {
                     }
                     Gnss::Spoofed
                 } else if !first && ekf.chi2(0, z[0], r) + ekf.chi2(1, z[1], r) > CHI2_GATE {
+                    // rejected for too long: the filter is as suspect as the fix
+                    self.rejected_s += dt;
+                    if self.rejected_s > REJECT_S {
+                        // with no VIO nothing says which of GNSS and the
+                        // accelerometer is wrong, so stop trusting the latter
+                        if f.vio_delta_m.is_none() && !self.health.imu_bad {
+                            self.health.imu_bad = true;
+                            ekf.drop_accel();
+                        }
+                        // grows sigma towards the size of the disagreement
+                        let miss = (z[0] - ekf.x[0]).powi(2) + (z[1] - ekf.x[1]).powi(2);
+                        ekf.inflate(miss * dt);
+                    }
                     Gnss::Degraded
                 } else {
+                    self.rejected_s = 0.0;
                     ekf.update(0, z[0], r);
                     ekf.update(1, z[1], r);
                     if g.accuracy_m > self.env.sigma_max_m / 2.0 {
@@ -246,6 +285,7 @@ impl Onboard {
                 battery_at_floor: f.battery_pct <= self.env.battery_floor.margin_pct + home_pct,
                 link_expired: f.link_age_s >= self.env.t_link_max_s,
                 link_lost: self.health.link == Link::Lost,
+                cross_check_lost: self.health.cross_check_lost,
                 holding_cheaper: next.is_some_and(|w| {
                     haversine_m(self.home, LatLon::new(w.lat, w.lon)) > haversine_m(self.home, pos)
                 }),
@@ -253,6 +293,7 @@ impl Onboard {
                 nothing_left: kept.is_empty(),
                 degraded: self.health.gnss != Gnss::Good
                     || self.health.thrust_degraded
+                    || self.health.imu_bad
                     || self.health.link == Link::Intermittent,
             },
             &self.env.allowed,
