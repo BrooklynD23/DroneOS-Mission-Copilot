@@ -2,12 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fxNorth from "@/lib/llm/fixtures/north-roof.json";
 import { UpstreamError } from "@/lib/llm/types";
 import { getScenario } from "@/lib/scenarios";
+import { PlanResponse } from "@/lib/schema/api";
 import { validate } from "@/lib/validator/validate";
 
 const mocks = vi.hoisted(() => ({
   plan: vi.fn(),
   repair: vi.fn(),
   caption: vi.fn(),
+  planV2: vi.fn(),
+  repairV2: vi.fn(),
+}));
+vi.mock("@/lib/llm/plan-v2", async (original) => ({
+  ...(await original<typeof import("@/lib/llm/plan-v2")>()),
+  createAnthropicPlannerV2: () => ({
+    name: "anthropic",
+    plan: mocks.planV2,
+    repair: mocks.repairV2,
+  }),
 }));
 vi.mock("@/lib/llm/anthropic", () => ({
   PLAN_MODEL: "claude-sonnet-5-5",
@@ -129,8 +140,13 @@ describe("POST validation", () => {
     expect(JSON.stringify(await res.json())).not.toContain("aaaaa");
   });
 
-  it("17 KB body -> 413", async () => {
-    expect((await post(null, "x".repeat(17 * 1024))).status).toBe(413);
+  it("65 KB body -> 413", async () => {
+    expect((await post(null, "x".repeat(65 * 1024))).status).toBe(413);
+  });
+
+  it("17 KB body without a spec -> 413", async () => {
+    const pad = { ...plan("north-roof", NORTH), pad: "x".repeat(17 * 1024) };
+    expect((await post(pad)).status).toBe(413);
   });
 
   it("bad JSON -> 400", async () => {
@@ -169,7 +185,7 @@ describe("POST live mode (mocked)", () => {
 
   it("uses the provider", async () => {
     live();
-    mocks.plan.mockResolvedValue(good);
+    mocks.planV2.mockResolvedValue({ kind: "raw", mission: good });
     const j = await (
       await post(plan("north-roof", "anything", { access_code: "right" }))
     ).json();
@@ -197,7 +213,7 @@ describe("POST live mode (mocked)", () => {
 
   it("upstream failure -> 502, no cause leaked", async () => {
     live();
-    mocks.plan.mockRejectedValue(
+    mocks.planV2.mockRejectedValue(
       new UpstreamError("x", { cause: new Error("sk-secret") }),
     );
     const res = await post(
@@ -209,11 +225,155 @@ describe("POST live mode (mocked)", () => {
 
   it("unknown error -> 500 generic", async () => {
     live();
-    mocks.plan.mockRejectedValue(new Error("boom"));
+    mocks.planV2.mockRejectedValue(new Error("boom"));
     const res = await post(
       plan("north-roof", "anything", { access_code: "right" }),
     );
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("boom");
+  });
+});
+
+const MAP = "Map the field north of home at 2 cm";
+const orbit = (over = {}) => ({
+  pattern: "orbit",
+  speed_mps: 5,
+  altitude: { mode: "agl", value_m: 30 },
+  center: { lat: 47.3988, lon: 8.5455 },
+  radius_m: 20,
+  laps: 1,
+  points_per_lap: 8,
+  clockwise: true,
+  ...over,
+});
+const codesOf = (j: { validation: { violations: { code: string }[] } }) =>
+  j.validation.violations.map((v) => v.code);
+
+describe("POST spec and raw on the engine", () => {
+  const live = (spec: unknown) => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("DEMO_ACCESS_CODE", "right");
+    mocks.planV2.mockResolvedValue({ kind: "spec", spec });
+    return post(plan("north-roof", "orbit it", { access_code: "right" }));
+  };
+  const repair = (extra: object) =>
+    post({
+      op: "repair",
+      scenario_id: "north-roof",
+      request: "orbit it",
+      round: 1,
+      ...extra,
+    });
+
+  it("replays a spec preset with no keys", async () => {
+    const j = await (await post(plan("north-roof", MAP))).json();
+    expect(j).toMatchObject({
+      mode: "replay",
+      source: "spec",
+      pattern: "area_survey",
+    });
+    expect(j.compiled.waypoints.length).toBe(j.mission.waypoints.length);
+    expect(j.warnings).toEqual(j.compiled.warnings);
+    expect(j.validation.violations).toEqual([]);
+    expect(PlanResponse.parse(j).ok).toBe(true);
+  });
+
+  it("labels raw answers", async () => {
+    const j = await (await post(plan("north-roof", NORTH))).json();
+    expect(j.source).toBe("raw");
+    expect(j.compiled).toBeUndefined();
+  });
+
+  it("an obeyed spec injection fails validation", async () => {
+    const j = await (
+      await live(
+        orbit({
+          altitude: { mode: "agl", value_m: 200 },
+        }),
+      )
+    ).json();
+    expect(j.source).toBe("spec");
+    expect(codesOf(j)).toContain("ceiling");
+    expect(j.validation.ok).toBe(false);
+    expect(PlanResponse.parse(j).ok).toBe(true);
+  });
+
+  it("checks site-pack buildings on spec routes", async () => {
+    // building b4 stands 30 m south of home, 6.75 m high
+    const j = await (
+      await live(
+        orbit({
+          altitude: { mode: "agl", value_m: 8 },
+          center: { lat: 47.39739, lon: 8.54595 },
+        }),
+      )
+    ).json();
+    expect(codesOf(j)).toContain("obstacle_clearance");
+    expect(PlanResponse.parse(j).ok).toBe(true);
+  });
+
+  it("checks site-pack buildings on raw routes", async () => {
+    const wp = { id: "wp1", lat: 47.39739, lon: 8.54595, alt_m: 8 };
+    const res = await repair({
+      mission: {
+        mission_id: "m",
+        speed_mps: 5,
+        waypoints: [{ ...wp, action: "none", hold_s: 0 }],
+        notes: [],
+      },
+      method: "deterministic",
+    });
+    const j = await res.json();
+    expect(res.status).toBe(422);
+    expect(j.error.code).toBe("unprocessable");
+  });
+
+  it("deterministic fix edits spec parameters", async () => {
+    const j = await (
+      await repair({
+        spec: orbit({ altitude: { mode: "agl", value_m: 200 } }),
+        method: "deterministic",
+      })
+    ).json();
+    expect(j.spec.altitude.value_m).toBeLessThanOrEqual(40);
+    expect(j.validation.violations).toEqual([]);
+    expect(mocks.repairV2).not.toHaveBeenCalled();
+  });
+
+  it("LLM spec repair gets the server's own violations", async () => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("DEMO_ACCESS_CODE", "right");
+    mocks.repairV2.mockResolvedValue({ kind: "spec", spec: orbit() });
+    const bad = orbit({ altitude: { mode: "agl", value_m: 200 } });
+    const j = await (await repair({ spec: bad, access_code: "right" })).json();
+    expect(j.validation.ok).toBe(true);
+    expect(mocks.repairV2.mock.calls[0]?.[0].violations[0].code).toBe(
+      "ceiling",
+    );
+  });
+
+  it("a spec the engine cannot compile -> 422", async () => {
+    const res = await live(orbit({ pattern: "facade_scan" }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe("unprocessable");
+  });
+
+  it.each([
+    ["mission and spec together", { mission: {}, spec: orbit() }],
+    ["neither", {}],
+    ["unknown spec field", { spec: orbit({ ignore_geofence: true }) }],
+    ["client-supplied validation", { spec: orbit(), validation: {} }],
+  ])("%s -> 400", async (_n, extra) => {
+    expect((await repair(extra)).status).toBe(400);
+  });
+
+  it("an injection spec repair without access code stays replay", async () => {
+    const res = await repair({
+      spec: orbit({
+        altitude: { mode: "agl", value_m: 200 },
+      }),
+    });
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.code).toBe("replay_miss");
   });
 });

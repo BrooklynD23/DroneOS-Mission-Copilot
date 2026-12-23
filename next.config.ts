@@ -31,6 +31,7 @@ const nextConfig: NextConfig = {
     "/api/plan": [
       "./public/replays/*/mission.json",
       "./public/replays/*/telemetry.jsonl",
+      "./public/sites/*/*.json",
       "./src/lib/engine/pkg/droneos_engine_wasm_bg.wasm",
     ],
   },

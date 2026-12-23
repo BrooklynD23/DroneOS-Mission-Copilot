@@ -1,9 +1,20 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/**
+ * `ObstacleInput` JSON in, a JSON array of `ObstacleViolation` out.
+ */
+export function checkObstacles(input_json: string): string;
+
 export function compileMission(input_json: string): string;
 
 export function engineVersion(): string;
+
+/**
+ * An approved mission as a file: `format` is `"qgc"` (`.plan`) or `"kmz"`.
+ * Input is `export::ExportInput` JSON.
+ */
+export function exportMission(input_json: string, format: string): Uint8Array;
 
 export function validateMission(input_json: string): string;
 
@@ -11,8 +22,10 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly checkObstacles: (a: number, b: number) => [number, number, number, number];
     readonly compileMission: (a: number, b: number) => [number, number, number, number];
     readonly engineVersion: () => [number, number];
+    readonly exportMission: (a: number, b: number, c: number, d: number) => [number, number, number, number];
     readonly validateMission: (a: number, b: number) => [number, number, number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

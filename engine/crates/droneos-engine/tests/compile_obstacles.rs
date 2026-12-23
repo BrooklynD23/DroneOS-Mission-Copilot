@@ -181,3 +181,31 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn check_obstacles_json_matches_the_typed_call_and_caps_input() {
+    let input = json!({
+        "mission": {"mission_id": "m", "speed_mps": 5.0, "waypoints": [
+            {"id": "wp1", "lat": 47.001, "lon": 8.0, "alt_m": 10.0, "action": "none", "hold_s": 0.0}
+        ]},
+        "home": {"lat": 47.0, "lon": 8.0},
+        "terrain": {"kind": "flat", "elev_m": 0.0},
+        "buildings": [{"id": "b1", "base_m": 0.0, "height_m": 30.0, "footprint": [
+            {"lat": 47.0004, "lon": 7.9999},
+            {"lat": 47.0004, "lon": 8.0001},
+            {"lat": 47.0006, "lon": 8.0001}
+        ]}],
+        "min_clearance_m": 5.0
+    });
+    let typed: ObstacleInput = serde_json::from_value(input.clone()).unwrap();
+    let out = droneos_engine::api::check_obstacles_json(&input.to_string()).unwrap();
+    let got: Vec<droneos_engine::validate_ext::ObstacleViolation> =
+        serde_json::from_str(&out).unwrap();
+    assert!(!got.is_empty());
+    assert_eq!(got, check_obstacles(&typed).unwrap());
+
+    let huge = " ".repeat(droneos_engine::api::MAX_INPUT_BYTES + 1);
+    let err = droneos_engine::api::check_obstacles_json(&huge).unwrap_err();
+    assert!(err.contains("limit"), "{err}");
+    assert!(droneos_engine::api::check_obstacles_json("{}").is_err());
+}

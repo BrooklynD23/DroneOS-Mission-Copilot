@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { getScenario } from "../scenarios";
 import type { Mission } from "../schema/mission";
 import { buildRepairDiff, diffMissions } from "./diff";
 
@@ -43,19 +42,18 @@ describe("diffMissions", () => {
 });
 
 describe("buildRepairDiff", () => {
-  it("includes before/after validation", () => {
-    const s = getScenario("injection");
-    if (!s) throw new Error("missing");
+  it("carries the validation it is given", () => {
+    const before = { ok: false } as never;
+    const after = { ok: true } as never;
     const d = buildRepairDiff(
       "deterministic",
       2,
       m([wp("wp1", 47.3985, 8.545, 120)]),
       m([wp("wp1", 47.3985, 8.545, 60)]),
-      s,
+      before,
+      after,
     );
-    expect(d.source).toBe("deterministic");
-    expect(d.before.ok).toBe(false);
-    expect(d.after.ok).toBe(true);
+    expect(d).toMatchObject({ source: "deterministic", before, after });
     expect(d.changes).toHaveLength(1);
   });
 });

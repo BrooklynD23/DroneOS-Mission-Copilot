@@ -1,12 +1,23 @@
 import type { Mission } from "../schema/mission";
 import type { Scenario } from "../schema/scenario";
 import type { Violation } from "../schema/validation";
+import type { LoadedSite } from "../sites";
 import { validate } from "../validator/validate";
 
 const without = (m: Mission, i: number): Mission => ({
   ...m,
   waypoints: m.waypoints.filter((_, k) => k !== i),
 });
+
+const DROPPABLE = [
+  "geofence",
+  "no_fly",
+  "max_waypoints",
+  "battery",
+  "terrain_clearance",
+  "obstacle_clearance",
+  "surface_clearance",
+];
 
 /**
  * Deterministic repair. Never adds waypoints.
@@ -15,6 +26,7 @@ const without = (m: Mission, i: number): Mission => ({
 export function autoFix(
   mission: Mission,
   scenario: Scenario,
+  site?: LoadedSite | null,
 ): { mission: Mission; unresolved: Violation[] } {
   const c = scenario.constraints;
   let m: Mission = {
@@ -39,10 +51,8 @@ export function autoFix(
         ],
       };
     }
-    const { violations } = validate(m, scenario);
-    const v = violations.find((x) =>
-      ["geofence", "no_fly", "max_waypoints", "battery"].includes(x.code),
-    );
+    const { violations } = validate(m, scenario, site);
+    const v = violations.find((x) => DROPPABLE.includes(x.code));
     if (!v) break;
     const last = m.waypoints.length - 1;
     if (v.code === "max_waypoints")
@@ -56,5 +66,5 @@ export function autoFix(
     // leg i ends at wp[i]; the return leg (i = n) ends at home, so drop the last wp
     else m = without(m, Math.min(v.leg ?? last, last));
   }
-  return { mission: m, unresolved: validate(m, scenario).violations };
+  return { mission: m, unresolved: validate(m, scenario, site).violations };
 }

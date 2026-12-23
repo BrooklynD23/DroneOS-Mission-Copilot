@@ -10,7 +10,7 @@ import {
   initialFlow,
   reduce,
 } from "@/lib/flow";
-import { autoFix, buildRepairDiff } from "@/lib/repair";
+import { buildRepairDiff } from "@/lib/repair";
 import { loadReplay, type Replay, replayFromSynth } from "@/lib/replay/load";
 import {
   advance,
@@ -22,7 +22,6 @@ import {
 import { synthReplay } from "@/lib/replay/synth";
 import { buildReport } from "@/lib/report/report";
 import type { Scenario } from "@/lib/schema/scenario";
-import { validate } from "@/lib/validator/validate";
 import styles from "./MissionApp.module.css";
 import { ModeBanner } from "./ModeBanner";
 import { PlanPanel } from "./PlanPanel";
@@ -146,6 +145,8 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
         type: "PLAN_OK",
         mission: res.mission,
         validation: res.validation,
+        source: res.source,
+        spec: res.spec,
       });
     } else {
       dispatch({
@@ -157,26 +158,41 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     }
   };
 
-  const onRepair = async () => {
+  // Both repairs run on the server: only it has the site pack to check against.
+  const fix = async (method: "llm" | "deterministic") => {
     const before = flow.mission;
-    if (!before || flow.round >= 2) return;
-    const round = (flow.round + 1) as 1 | 2;
-    dispatch({ type: "REPAIR_START" });
+    const validation = flow.validation;
+    if (!before || !validation) return;
+    if (method === "llm" && flow.round >= 2) return;
+    const round = Math.min(flow.round + 1, 2) as 1 | 2;
+    dispatch({
+      type: method === "llm" ? "REPAIR_START" : "AUTOFIX_START",
+    });
     const res = await postPlan({
       op: "repair",
       scenario_id: scenario.id,
       request: flow.request.trim(),
-      mission: before,
+      ...(flow.spec ? { spec: flow.spec } : { mission: before }),
+      method,
       round,
       access_code: code,
     });
     if (res.ok && res.mission && res.validation) {
       accept(res);
       dispatch({
-        type: "REPAIR_OK",
+        type: method === "llm" ? "REPAIR_OK" : "AUTOFIX_OK",
         mission: res.mission,
         validation: res.validation,
-        diff: buildRepairDiff("llm", round, before, res.mission, scenario),
+        source: res.source,
+        spec: res.spec,
+        diff: buildRepairDiff(
+          method,
+          method === "llm" ? round : 0,
+          before,
+          res.mission,
+          validation,
+          res.validation,
+        ),
       });
     } else {
       dispatch({
@@ -187,18 +203,8 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
       });
     }
   };
-
-  const onAutoFix = () => {
-    const before = flow.mission;
-    if (!before) return;
-    const { mission } = autoFix(before, scenario);
-    dispatch({
-      type: "AUTOFIX_OK",
-      mission,
-      validation: validate(mission, scenario),
-      diff: buildRepairDiff("deterministic", 0, before, mission, scenario),
-    });
-  };
+  const onRepair = () => fix("llm");
+  const onAutoFix = () => fix("deterministic");
 
   const onApprove = async () => {
     const mission = flow.mission;

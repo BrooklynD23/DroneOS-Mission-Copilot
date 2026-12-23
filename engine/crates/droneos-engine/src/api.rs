@@ -9,6 +9,7 @@ use crate::patterns::{CompileInput, point};
 use crate::pipeline;
 use crate::terrain::Terrain;
 use crate::validate::{AglLimits, Mission, Site, ValidationResult, validate};
+use crate::validate_ext::{ObstacleInput, check_obstacles};
 use serde::Deserialize;
 
 /// Input size cap: room for a site pack's `terrain.json` and `surface.json`
@@ -65,5 +66,12 @@ pub fn validate_input(input: &ValidateInput) -> Result<ValidationResult, String>
 pub fn validate_json(json: &str) -> Result<String, String> {
     let input: ValidateInput = parse(json)?;
     let out = validate_input(&input)?;
+    serde_json::to_string(&out).map_err(|e| e.to_string())
+}
+
+/// `ObstacleInput` JSON in, a JSON array of `ObstacleViolation` out.
+pub fn check_obstacles_json(json: &str) -> Result<String, String> {
+    let input: ObstacleInput = parse(json)?;
+    let out = check_obstacles(&input)?;
     serde_json::to_string(&out).map_err(|e| e.to_string())
 }

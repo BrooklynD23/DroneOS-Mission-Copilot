@@ -1,0 +1,178 @@
+{
+  "fileType": "Plan",
+  "geoFence": {
+    "circles": [],
+    "polygons": [
+      {
+        "inclusion": true,
+        "polygon": [
+          [
+            47.397,
+            8.545
+          ],
+          [
+            47.399,
+            8.545
+          ],
+          [
+            47.399,
+            8.547
+          ]
+        ],
+        "version": 1
+      },
+      {
+        "inclusion": false,
+        "polygon": [
+          [
+            47.3971,
+            8.5461
+          ],
+          [
+            47.3972,
+            8.5461
+          ],
+          [
+            47.3972,
+            8.5462
+          ]
+        ],
+        "version": 1
+      }
+    ],
+    "version": 2
+  },
+  "groundStation": "QGroundControl",
+  "mission": {
+    "cruiseSpeed": 6.0,
+    "firmwareType": 12,
+    "hoverSpeed": 6.0,
+    "items": [
+      {
+        "autoContinue": true,
+        "command": 178,
+        "doJumpId": 1,
+        "frame": 2,
+        "params": [
+          1,
+          6.0,
+          -1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "type": "SimpleItem"
+      },
+      {
+        "autoContinue": true,
+        "command": 206,
+        "doJumpId": 2,
+        "frame": 2,
+        "params": [
+          12.5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "type": "SimpleItem"
+      },
+      {
+        "autoContinue": true,
+        "command": 16,
+        "doJumpId": 3,
+        "frame": 3,
+        "params": [
+          0.0,
+          0,
+          0,
+          null,
+          47.3977,
+          8.5456,
+          30.0
+        ],
+        "type": "SimpleItem"
+      },
+      {
+        "autoContinue": true,
+        "command": 205,
+        "doJumpId": 4,
+        "frame": 2,
+        "params": [
+          -90.0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          2
+        ],
+        "type": "SimpleItem"
+      },
+      {
+        "autoContinue": true,
+        "command": 16,
+        "doJumpId": 5,
+        "frame": 3,
+        "params": [
+          0.0,
+          0,
+          0,
+          270.0,
+          47.398,
+          8.5456,
+          30.0
+        ],
+        "type": "SimpleItem"
+      },
+      {
+        "autoContinue": true,
+        "command": 16,
+        "doJumpId": 6,
+        "frame": 3,
+        "params": [
+          5.0,
+          0,
+          0,
+          null,
+          47.398,
+          8.546,
+          32.0
+        ],
+        "type": "SimpleItem"
+      },
+      {
+        "autoContinue": true,
+        "command": 206,
+        "doJumpId": 7,
+        "frame": 2,
+        "params": [
+          0.0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "type": "SimpleItem"
+      }
+    ],
+    "plannedHomePosition": [
+      47.3975,
+      8.5455,
+      488.0
+    ],
+    "vehicleType": 2,
+    "version": 2
+  },
+  "notes": "Simulation-validated only. Not validated for flight.\nCompiledMission SHA-256: 3fc3d78ede071bf2f838151e43c7ac77bee0ceb193c060a3dd720096ecb0abb3\nTake-off, return and landing are not included.",
+  "rallyPoints": {
+    "points": [],
+    "version": 2
+  },
+  "version": 1
+}

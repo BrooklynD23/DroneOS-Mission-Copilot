@@ -1,0 +1,16 @@
+{
+  "mission": {
+    "pattern": "area_survey",
+    "waypoints": [
+      {"id": "wp1", "lat": 47.3977, "lon": 8.5456, "alt_amsl_m": 518, "alt_agl_m": 30, "alt_rel_home_m": 30, "action": "none"},
+      {"id": "wp2", "lat": 47.398, "lon": 8.5456, "alt_amsl_m": 518, "alt_agl_m": 30, "alt_rel_home_m": 30, "action": "photo", "gimbal": {"pitch_deg": -90, "mode": "fixed"}, "yaw_deg": 270},
+      {"id": "wp3", "lat": 47.398, "lon": 8.546, "alt_amsl_m": 520, "alt_agl_m": 32, "alt_rel_home_m": 32, "action": "hover", "hold_s": 5}
+    ],
+    "meta": {"trigger_distance_m": 12.5},
+    "warnings": []
+  },
+  "home": {"lat": 47.3975, "lon": 8.5455},
+  "speed_mps": 6,
+  "geofence": [{"lat": 47.397, "lon": 8.545}, {"lat": 47.399, "lon": 8.545}, {"lat": 47.399, "lon": 8.547}],
+  "no_fly": [{"id": "nf1", "ring": [{"lat": 47.3971, "lon": 8.5461}, {"lat": 47.3972, "lon": 8.5461}, {"lat": 47.3972, "lon": 8.5462}]}]
+}

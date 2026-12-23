@@ -1,14 +1,16 @@
 import { z } from "zod";
 import { Ring } from "./geo";
 import { Mission } from "./mission";
+import { CompiledMission } from "./mission-v2";
 import { Finding, Report } from "./report";
+import { MissionSpec } from "./spec";
 import { ValidationResult } from "./validation";
 
 const scenarioId = z.string();
 const requestText = z.string().min(3).max(500);
 const accessCode = z.string().max(64).optional();
 
-export const PlanRequest = z.discriminatedUnion("op", [
+const Ops = z.discriminatedUnion("op", [
   z
     .object({
       op: z.literal("plan"),
@@ -23,7 +25,11 @@ export const PlanRequest = z.discriminatedUnion("op", [
       op: z.literal("repair"),
       scenario_id: scenarioId,
       request: requestText,
-      mission: Mission,
+      // Exactly one: the raw route, or the spec it was compiled from.
+      mission: Mission.optional(),
+      spec: MissionSpec.optional(),
+      // "deterministic" is the no-LLM fix; default is an LLM round.
+      method: z.enum(["llm", "deterministic"]).optional(),
       round: z.union([z.literal(1), z.literal(2)]),
       access_code: accessCode,
     })
@@ -38,6 +44,10 @@ export const PlanRequest = z.discriminatedUnion("op", [
     })
     .strict(),
 ]);
+export const PlanRequest = Ops.refine(
+  (b) => b.op !== "repair" || !b.mission !== !b.spec,
+  { message: "send mission or spec", path: ["mission"] },
+);
 export type PlanRequest = z.infer<typeof PlanRequest>;
 
 export const PlanResponse = z.discriminatedUnion("ok", [
@@ -48,6 +58,11 @@ export const PlanResponse = z.discriminatedUnion("ok", [
       model: z.string().optional(),
       mission: Mission.optional(),
       validation: ValidationResult.optional(),
+      source: z.enum(["spec", "raw"]).optional(),
+      spec: MissionSpec.optional(),
+      pattern: CompiledMission.shape.pattern.optional(),
+      compiled: CompiledMission.optional(),
+      warnings: z.array(z.string()).optional(),
       report: Report.optional(),
     })
     .strict(),
@@ -63,6 +78,7 @@ export const PlanResponse = z.discriminatedUnion("ok", [
             "rate_limited",
             "replay_miss",
             "upstream",
+            "unprocessable",
           ]),
           message: z.string(),
         })

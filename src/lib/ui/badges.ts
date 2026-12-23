@@ -17,8 +17,21 @@ const CHECKS: readonly (readonly [ViolationCode, string])[] = [
   ["max_leg", "LEG LENGTH"],
 ];
 
+// Site checks get a badge only when they fail.
+const SITE_CHECKS: typeof CHECKS = [
+  ["terrain_clearance", "TERRAIN"],
+  ["agl_ceiling", "HEIGHT ABOVE GROUND"],
+  ["obstacle_clearance", "BUILDINGS"],
+  ["surface_clearance", "SURFACE"],
+];
+
+const checksFor = (v: ValidationResult) => [
+  ...CHECKS,
+  ...SITE_CHECKS.filter(([code]) => v.violations.some((x) => x.code === code)),
+];
+
 export function toBadges(v: ValidationResult): Badge[] {
-  return CHECKS.map(([code, label]) => {
+  return checksFor(v).map(([code, label]) => {
     const hits = v.violations.filter((x) => x.code === code);
     const first = hits[0];
     if (first) {
@@ -42,5 +55,5 @@ export function summary(v: ValidationResult): string {
   if (v.ok && v.violations.length === 0)
     return `✓ All ${CHECKS.length} checks pass`;
   const failing = new Set(v.violations.map((x) => x.code)).size;
-  return `✗ ${v.violations.length} violations in ${failing} of ${CHECKS.length} checks`;
+  return `✗ ${v.violations.length} violations in ${failing} of ${checksFor(v).length} checks`;
 }

@@ -50,6 +50,26 @@ describe("flow legal transitions", () => {
     expect(ok.phase).toBe("review");
     expect(ok.diffs).toEqual([diff]);
   });
+  it("keeps source and spec", () => {
+    const spec = { pattern: "orbit" } as never;
+    const s = reduce(planning, {
+      type: "PLAN_OK",
+      mission,
+      validation: bad,
+      source: "spec",
+      spec,
+    });
+    expect(s).toMatchObject({ source: "spec", spec });
+    const fixed = reduce(reduce(s, { type: "REPAIR_START" }), {
+      type: "REPAIR_OK",
+      mission,
+      validation: good,
+      diff,
+      source: "raw",
+    });
+    expect(fixed.source).toBe("raw");
+    expect(fixed.spec).toBeUndefined();
+  });
   it("autofix", () => {
     const ev = { type: "AUTOFIX_OK", mission, validation: good, diff } as const;
     expect(reduce(reviewBad, ev)).toBe(reviewBad);
@@ -57,7 +77,10 @@ describe("flow legal transitions", () => {
       type: "FAIL",
       error: { code: "replay_miss", message: "m" },
     });
-    const ok = reduce(miss, {
+    const fixing = reduce(miss, { type: "AUTOFIX_START" });
+    expect(fixing).toMatchObject({ phase: "repairing", round: 1 });
+    expect(reduce(reviewGood, { type: "AUTOFIX_START" })).toBe(reviewGood);
+    const ok = reduce(fixing, {
       type: "AUTOFIX_OK",
       mission,
       validation: good,
@@ -107,6 +130,15 @@ describe("flow guards", () => {
   });
   it("approve blocked while violations", () => {
     expect(reduce(reviewBad, { type: "APPROVE" })).toBe(reviewBad);
+  });
+  it("approve blocked by any violation, whatever ok says", () => {
+    const lying = { ok: true, violations: [{ code: "x" }] } as never;
+    const s = reduce(planning, {
+      type: "PLAN_OK",
+      mission,
+      validation: lying,
+    });
+    expect(reduce(s, { type: "APPROVE" })).toBe(s);
   });
   it("repair start blocked when valid", () => {
     expect(reduce(reviewGood, { type: "REPAIR_START" })).toBe(reviewGood);

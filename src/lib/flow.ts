@@ -1,5 +1,6 @@
 import type { Ring } from "./schema/geo";
 import type { Mission } from "./schema/mission";
+import type { MissionSpec } from "./schema/spec";
 import type { RepairDiff, ValidationResult } from "./schema/validation";
 
 export type Phase =
@@ -12,6 +13,9 @@ export type Phase =
   | "report";
 export type FlowError = { code: string; message: string };
 
+type Source = "spec" | "raw";
+type Origin = { source?: Source; spec?: MissionSpec };
+
 export type FlowState = {
   phase: Phase;
   scenarioId: string;
@@ -19,22 +23,34 @@ export type FlowState = {
   area?: Ring;
   mission?: Mission;
   validation?: ValidationResult;
+  /** How the route was made; `spec` is set only for `source: "spec"`. */
+  source?: Source;
+  spec?: MissionSpec;
   diffs: RepairDiff[];
   round: 0 | 1 | 2;
   error?: FlowError;
 };
 
-type Fix = { mission: Mission; validation: ValidationResult; diff: RepairDiff };
+type Fix = Origin & {
+  mission: Mission;
+  validation: ValidationResult;
+  diff: RepairDiff;
+};
 
 export type FlowEvent =
   | { type: "SELECT_SCENARIO"; scenarioId: string }
   | { type: "SET_REQUEST"; request: string }
   | { type: "SET_AREA"; area: Ring | undefined }
   | { type: "PLAN_START" }
-  | { type: "PLAN_OK"; mission: Mission; validation: ValidationResult }
+  | ({
+      type: "PLAN_OK";
+      mission: Mission;
+      validation: ValidationResult;
+    } & Origin)
   | { type: "FAIL"; error: FlowError }
   | { type: "REPAIR_START" }
   | ({ type: "REPAIR_OK" } & Fix)
+  | { type: "AUTOFIX_START" }
   | ({ type: "AUTOFIX_OK" } & Fix)
   | { type: "APPROVE" }
   | { type: "FLY_START" }
@@ -74,6 +90,8 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
         phase: "review",
         mission: e.mission,
         validation: e.validation,
+        source: e.source,
+        spec: e.spec,
         error: undefined,
       };
     case "FAIL":
@@ -96,11 +114,19 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
     case "REPAIR_OK":
       if (s.phase !== "repairing") return s;
       return applyFix(s, e);
-    case "AUTOFIX_OK":
+    case "AUTOFIX_START":
       if (!canAutoFix(s)) return s;
+      return { ...s, phase: "repairing", error: undefined };
+    case "AUTOFIX_OK":
+      if (s.phase !== "repairing") return s;
       return applyFix(s, e);
     case "APPROVE":
-      if (s.phase !== "review" || !s.validation?.ok) return s;
+      if (
+        s.phase !== "review" ||
+        !s.validation?.ok ||
+        s.validation.violations.length > 0
+      )
+        return s;
       return { ...s, phase: "approved" };
     case "FLY_START":
       return s.phase === "approved" ? { ...s, phase: "flying" } : s;
@@ -115,6 +141,8 @@ function applyFix(s: FlowState, e: Fix): FlowState {
     phase: "review",
     mission: e.mission,
     validation: e.validation,
+    source: e.source,
+    spec: e.spec,
     diffs: [...s.diffs, e.diff],
     error: undefined,
   };

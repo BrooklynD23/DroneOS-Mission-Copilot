@@ -9,6 +9,11 @@ export const ViolationCode = z.enum([
   "battery",
   "max_waypoints",
   "max_leg",
+  // 2.5D: ground, site-pack buildings and surface.
+  "terrain_clearance",
+  "agl_ceiling",
+  "obstacle_clearance",
+  "surface_clearance",
 ]);
 export type ViolationCode = z.infer<typeof ViolationCode>;
 

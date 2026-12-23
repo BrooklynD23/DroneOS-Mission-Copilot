@@ -1,7 +1,5 @@
 import type { Mission, Waypoint } from "../schema/mission";
-import type { Scenario } from "../schema/scenario";
-import type { RepairDiff } from "../schema/validation";
-import { validate } from "../validator/validate";
+import type { RepairDiff, ValidationResult } from "../schema/validation";
 
 type Change = RepairDiff["changes"][number];
 
@@ -34,13 +32,14 @@ export function buildRepairDiff(
   round: RepairDiff["round"],
   before: Mission,
   after: Mission,
-  scenario: Scenario,
+  beforeValidation: ValidationResult,
+  afterValidation: ValidationResult,
 ): RepairDiff {
   return {
     source,
     round,
     changes: diffMissions(before, after),
-    before: validate(before, scenario),
-    after: validate(after, scenario),
+    before: beforeValidation,
+    after: afterValidation,
   };
 }
