@@ -3,7 +3,7 @@
 //! over the whole straight leg, not at sample points, so nothing narrow is
 //! stepped over. The rule these serve is documented in `validate_ext`.
 
-use crate::geo::{Enu, LatLon, point_in_ring};
+use crate::geo::{Enu, LatLon};
 use crate::terrain::Terrain;
 use rstar::primitives::{GeomWithData, Rectangle};
 use rstar::{AABB, RTree};
@@ -110,7 +110,7 @@ fn distance(p: &Prism, a: Xyz, b: Xyz) -> f64 {
     let above = |q: Xyz| (q[2] - p.top_m).max(0.0);
     let mut best = f64::MAX;
     for q in [a, b] {
-        if point_in_ring([q[0], q[1]], &p.ring) {
+        if inside([q[0], q[1]], &p.ring) {
             best = best.min(above(q));
         }
     }
@@ -134,6 +134,22 @@ fn distance(p: &Prism, a: Xyz, b: Xyz) -> f64 {
     }
     // a segment through a wall ends the search within rounding of zero
     if best < 1e-9 { 0.0 } else { best }
+}
+
+/// Non-zero winding, so an outline that laps or crosses itself stays solid
+/// (even-odd would read a ring traced twice as empty).
+fn inside(p: [f64; 2], ring: &[[f64; 2]]) -> bool {
+    let mut winding = 0;
+    for (i, a) in ring.iter().enumerate() {
+        let b = ring[(i + 1) % ring.len()];
+        let side = (b[0] - a[0]) * (p[1] - a[1]) - (p[0] - a[0]) * (b[1] - a[1]);
+        if a[1] <= p[1] && b[1] > p[1] && side > 0.0 {
+            winding += 1;
+        } else if a[1] > p[1] && b[1] <= p[1] && side < 0.0 {
+            winding -= 1;
+        }
+    }
+    winding != 0
 }
 
 fn to_edge(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {

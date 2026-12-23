@@ -270,3 +270,24 @@ fn dump_cases_for_the_oracle() {
     let results: Vec<_> = cases.iter().map(run).collect();
     std::fs::write(out, serde_json::to_string(&results).unwrap()).unwrap();
 }
+
+#[test]
+fn a_footprint_traced_twice_is_still_solid() {
+    use droneos_engine::geo::{Enu, LatLon};
+    use droneos_engine::obstacles::{Building, PrismIndex};
+    let enu = Enu::new(LatLon::new(47.0, 8.0));
+    let square = [[-50.0, 20.0], [50.0, 20.0], [50.0, 120.0], [-50.0, 120.0]];
+    let twice = [Building {
+        id: "b".into(),
+        footprint: square
+            .iter()
+            .chain(&square)
+            .map(|&p| enu.to_ll(p))
+            .collect(),
+        base_m: 0.0,
+        height_m: 10.0,
+    }];
+    // wholly over the roof, 2 m above it and far from every wall
+    let hits = PrismIndex::new(&twice, &enu).within([0.0, 60.0, 12.0], [0.0, 80.0, 12.0], 5.0);
+    assert_eq!(hits.len(), 1, "a leg 2 m over the roof was missed");
+}

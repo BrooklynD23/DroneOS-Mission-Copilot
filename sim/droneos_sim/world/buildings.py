@@ -5,6 +5,8 @@ import math
 from pathlib import Path
 from typing import Any
 
+import shapely
+
 from droneos_sim.terrain import Terrain
 from droneos_sim.world.dem import Box, local_file
 
@@ -46,6 +48,8 @@ def _ring(coords: Any) -> list[tuple[float, float]]:
         points.pop()
     if len(set(points)) < 3:
         raise ValueError("footprint needs 3 distinct vertices")
+    if not shapely.Polygon(points).is_valid:
+        raise ValueError("footprint outline crosses or repeats itself")
     return points
 
 

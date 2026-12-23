@@ -326,3 +326,19 @@ def test_engine_reads_the_written_terrain(tmp_path: Path) -> None:
     # alt_m is relative to the ground at home
     want = 80 + plane(home["lat"], home["lon"]) - plane(lat, lon)
     assert leg[0]["measured"] == pytest.approx(want, abs=0.11)
+
+
+def test_a_self_overlapping_footprint_is_refused() -> None:
+    from droneos_sim.world import buildings
+
+    square = [[8.0, 47.0], [8.001, 47.0], [8.001, 47.001], [8.0, 47.001]]
+    with pytest.raises(ValueError, match="crosses or repeats"):
+        buildings._ring(square + square + square[:1])
+    assert len(buildings._ring(square + square[:1])) == 4
+
+
+def test_an_over_long_title_is_refused() -> None:
+    from droneos_sim.world import pack
+
+    with pytest.raises(ValueError, match="500"):
+        pack._one_line("--title", "x" * 501)

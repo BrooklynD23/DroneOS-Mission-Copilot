@@ -53,6 +53,8 @@ def _one_line(flag: str, text: str | None) -> str:
     line = " ".join((text or "").split())
     if not line:
         raise ValueError(f"{flag} is required and must not be blank")
+    if len(line) > 500:  # the site loader's limit
+        raise ValueError(f"{flag} must be at most 500 characters")
     return line
 
 
