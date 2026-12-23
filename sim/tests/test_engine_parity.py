@@ -115,6 +115,10 @@ def _survey(follow: bool) -> dict[str, Any]:
 
 
 def _waypoints(compiled: dict[str, Any]) -> list[dict[str, Any]]:
+    """The compiler's own route, without the transit waypoints that now keep the home
+    legs clear (test_compiled_hill.py covers those)."""
+    own = compiled["waypoints"]
+    out, back = (int(compiled["meta"].get(k, 0)) for k in ("transit_out", "transit_back"))
     return [
         {
             "id": w["id"],
@@ -124,7 +128,7 @@ def _waypoints(compiled: dict[str, Any]) -> list[dict[str, Any]]:
             "action": "none",
             "hold_s": 0.0,
         }
-        for w in compiled["waypoints"]
+        for w in own[out : len(own) - back]
     ]
 
 

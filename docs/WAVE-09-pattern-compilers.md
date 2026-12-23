@@ -7,6 +7,8 @@ Design: [PLAN-10 §4](PLAN-10-platform-expansion.md) catalogue, [PLAN-11 §2–4
 Shared property checklist for every compiler (each task writes these as `proptest` tests in `engine/crates/droneos-engine/tests/<pattern>.rs`):
 P1 deterministic (same input → byte-identical JSON) · P2 ids `wp1..wpN`, N ≤ `max_waypoints` or a clear error · P3 coverage points inside the drawn shape (or flagged in `warnings`) · P4 with `terrain_follow` on a grid, every waypoint's `alt_agl_m` = target ± 0.01 m and the 2.5D validator reports no `terrain_clearance` on the fixture hill · P5 the compiled route validates clean against a fence 50 m outside the shape · P6 the Python oracle agrees (fixture exported to `engine/fixtures/compiled/<pattern>.json` and checked by `sim/tests/test_compiled_routes.py`, owned by T09.1).
 
+Shared ground (in place): P1–P5 are in `engine/crates/droneos-engine/tests/common/mod.rs` (`mod common;`). `api::compile` runs compiler, battery split, then transit altitude on the home legs; `MissionSpec::compile` is the compiler alone. Compilers set `flights: None` and own the legs between their waypoints. Open for T09.2: turn legs between `area_survey` passes are not terrain-sampled (ignored test `slanted_passes_over_the_hill`).
+
 ## Tasks
 ### T09.1 — TS engine wrapper, drift test, compiled-route fixtures
 - Files: `src/lib/engine/index.ts`, `src/lib/engine/server.ts`, `src/lib/engine/client.ts`, `src/lib/engine/worker.ts`, `src/lib/engine/engine.test.ts`, `engine/crates/droneos-engine/tests/spec_fixtures.rs`, `scripts/export-compiled-fixtures.ts`, `engine/fixtures/compiled/**`, `sim/tests/test_compiled_routes.py`, `next.config.ts`

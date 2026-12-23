@@ -122,7 +122,10 @@ fn compile_area_survey(
     for (set, name) in [
         (s.gimbal.is_some(), "gimbal"),
         (s.trigger.is_some(), "trigger"),
-        (s.modifiers.is_some(), "modifiers"),
+        (
+            s.modifiers.is_some_and(|m| m.partition.is_some()),
+            "modifiers.partition",
+        ),
     ] {
         if set {
             warnings.push(format!("{name} is not applied by area_survey yet"));
@@ -209,7 +212,7 @@ fn compile_area_survey(
         }
         if pts.len() > max_waypoints {
             return Err(format!(
-                "route needs more than {max_waypoints} waypoints; raise gsd, overlap or terrain_step_m"
+                "route needs more than max_waypoints {max_waypoints}; raise gsd, overlap or terrain_step_m"
             ));
         }
     }
@@ -296,5 +299,6 @@ fn compile_area_survey(
         waypoints,
         warnings,
         envelope: None,
+        flights: None,
     })
 }

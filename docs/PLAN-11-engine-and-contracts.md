@@ -48,8 +48,10 @@ MissionSpec = AreaSurvey | DoubleGrid | Oblique | Orbit | StructureScan | Facade
 Common: { pattern, altitude: {mode: agl|amsl|rel_home, value_m} | {gsd_cm},
           speed_mps, camera?, gimbal?: {pitch_deg, mode}, trigger?: distance|time|per_waypoint,
           terrain_follow: bool, modifiers?: {split_by_battery?, partition?: {drones}} }
-CompileInput = { spec, home, site_pack_id | terrain, max_waypoints }
-CompiledMission = { pattern, waypoints: EngineWaypoint[], meta, warnings, envelope? }
+CompileInput = { spec, home, site_pack_id | terrain, max_waypoints,
+                 limits?: {min_agl_m?, max_agl_m?, ceiling_m?, battery?: {battery_wh, cruise_power_w, reserve_pct}} }
+CompiledMission = { pattern, waypoints: EngineWaypoint[], meta, warnings, envelope?, flights? }
+Flight = { first, count, transit_out, transit_back, resume_index }
 EngineWaypoint = { id, lat, lon, alt_amsl_m, alt_agl_m, alt_rel_home_m, action, gimbal?, hold_s? }
 ```
 
@@ -59,6 +61,9 @@ EngineWaypoint = { id, lat, lon, alt_amsl_m, alt_agl_m, alt_rel_home_m, action, 
 | Raw path shows a `RAW WAYPOINTS` badge and keeps the MVP's stricter limits (≤50 waypoints) | Honest labels; raw routes are where LLM errors live (E1 measures it) |
 | Spec numbers are bounded in zod **and** in Rust (`deny_unknown_fields`, ranges) | Defence in depth; spike test rejects `"ignore_geofence": true` |
 | `Mission` v2: up to 999 waypoints, three altitude frames, gimbal | Survey routes exceed the MVP's 50 (spike: 462 waypoints for 1 km²) |
+| Pipeline: pattern compiler, then `split_by_battery`, then transit altitude per flight | Shared behaviour lives once, not in each pattern |
+| Transit: a home leg that would raise `terrain_clearance` becomes climb above home, level cross, vertical descent (`meta.transit`, `transit_out`, `transit_back`; per flight in `flights`). If the ceiling or AGL limit forbids it, the leg stays and a warning says so | Without `limits`: minimum is 0.8 x the lowest pattern waypoint AGL, maximum 120 m. Legs between waypoints are the compiler's job |
+| `flights` is absent for one flight; when present each flight starts and ends at home and must be validated on its own | `waypoints` stays one list with ids `wp1..wpN` |
 | Compiler warnings are surfaced verbatim in the review panel | e.g. "pass 3 has 2 segments (concave area)" |
 
 ## 3. Altitude frames and geodesy

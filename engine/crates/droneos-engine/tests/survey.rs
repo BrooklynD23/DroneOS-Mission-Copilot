@@ -53,6 +53,7 @@ fn run(s: AreaSurvey, terrain: Terrain) -> CompiledMission {
         home: HOME,
         terrain,
         max_waypoints: 999,
+        limits: None,
     })
     .expect("compiles")
 }
@@ -160,6 +161,7 @@ proptest! {
 
 #[test]
 fn terrain_follow_holds_agl_over_a_hill_but_the_return_leg_does_not() {
+    // The compiler alone; `api::compile` adds transit altitude (tests/transit.rs).
     let enu = Enu::new(HOME);
     let area = ring_m(
         &enu,
@@ -174,7 +176,9 @@ fn terrain_follow_holds_agl_over_a_hill_but_the_return_leg_does_not() {
             [-60.0, 360.0],
         ],
     );
-    let c = run(survey(area, 2.0, 0.75, 0.65, Some(90.0), true), hill());
+    let c = MissionSpec::AreaSurvey(survey(area, 2.0, 0.75, 0.65, Some(90.0), true))
+        .compile(HOME, &hill(), 999)
+        .expect("compiles");
     assert!(
         c.waypoints.len() > 2 * c.meta["passes"] as usize,
         "terrain points added"
@@ -288,6 +292,7 @@ fn concave_area_warns_and_rejects_bad_specs() {
         home: HOME,
         terrain: Terrain::default(),
         max_waypoints: 999,
+        limits: None,
     });
     assert!(e.unwrap_err().contains("overlaps"));
     bad.front_overlap = 0.7;
@@ -297,6 +302,7 @@ fn concave_area_warns_and_rejects_bad_specs() {
         home: HOME,
         terrain: Terrain::default(),
         max_waypoints: 999,
+        limits: None,
     });
     assert!(e.unwrap_err().contains("above ground"));
 }
@@ -445,6 +451,7 @@ fn degenerate_area_is_an_error_not_an_empty_route() {
         home: HOME,
         terrain: Terrain::default(),
         max_waypoints: 999,
+        limits: None,
     })
     .unwrap_err();
     assert!(e.contains("no waypoints"), "{e}");
@@ -460,6 +467,7 @@ fn max_waypoints_is_capped_at_the_compiled_mission_limit() {
             home: HOME,
             terrain: Terrain::default(),
             max_waypoints,
+            limits: None,
         });
         match r {
             Ok(_) => assert!(ok, "{max_waypoints} accepted"),

@@ -6,6 +6,7 @@
 
 use crate::mission_v2::CompiledMission;
 use crate::patterns::CompileInput;
+use crate::pipeline;
 use crate::terrain::Terrain;
 use crate::validate::{AglLimits, Mission, Site, ValidationResult, validate};
 use serde::Deserialize;
@@ -14,9 +15,10 @@ use serde::Deserialize;
 pub const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
 
 pub fn compile(input: &CompileInput) -> Result<CompiledMission, String> {
-    input
+    let route = input
         .spec
-        .compile(input.home, &input.terrain, input.max_waypoints)
+        .compile(input.home, &input.terrain, input.max_waypoints)?;
+    pipeline::finish(input, route)
 }
 
 fn parse<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, String> {

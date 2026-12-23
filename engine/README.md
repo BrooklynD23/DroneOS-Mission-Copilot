@@ -4,7 +4,7 @@ One pure Rust core, three runtimes: browser and Vercel (WASM), Python on the wor
 
 | Crate | What |
 |---|---|
-| `crates/droneos-engine` | Pure core: `geo` (haversine, ENU, exact planar predicates), `terrain` (flat / DEM grid, bilinear), `camera` (GSD, footprint), `patterns` (MissionSpec contract, one module per pattern; only `area_survey` compiles so far), `mission_v2` (compiled output), `envelope` (contingency envelope), `validate` (TS-parity validator + 2.5D terrain checks), `api` (JSON boundary) |
+| `crates/droneos-engine` | Pure core: `geo` (haversine, ENU, exact planar predicates), `terrain` (flat / DEM grid, bilinear), `camera` (GSD, footprint), `patterns` (MissionSpec contract, one module per pattern; only `area_survey` compiles so far), `mission_v2` (compiled output), `envelope` (contingency envelope), `validate` (TS-parity validator + 2.5D terrain checks), `api` (JSON boundary), `pipeline` (modifiers and transit after any compiler), `transit` (home legs over terrain), `modifiers` (battery split, stub) |
 | `crates/droneos-engine-wasm` | `wasm-bindgen` wrapper: `compileMission`, `validateMission`, `engineVersion` |
 | `crates/droneos-engine-py` | PyO3 abi3 (Python ≥3.12) module `droneos_engine`: `compile_mission`, `validate_mission` |
 

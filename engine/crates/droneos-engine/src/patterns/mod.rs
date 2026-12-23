@@ -65,11 +65,21 @@ macro_rules! mission_spec {
                 match self { $(Self::$variant(_) => $name,)* }
             }
 
+            pub fn speed_mps(&self) -> f64 {
+                match self { $(Self::$variant(s) => s.speed_mps,)* }
+            }
+
+            pub fn modifiers(&self) -> Option<Modifiers> {
+                match self { $(Self::$variant(s) => s.modifiers,)* }
+            }
+
             /// Range checks serde cannot express.
             pub fn check(&self) -> Result<(), String> {
                 match self { $(Self::$variant(s) => s.check(),)* }
             }
 
+            /// The pattern's compiler alone. `api::compile` adds the modifiers and
+            /// transit that every pattern shares (`pipeline`).
             pub fn compile(
                 &self,
                 home: LatLon,
@@ -82,6 +92,8 @@ macro_rules! mission_spec {
         }
     };
 }
+
+pub mod decompose;
 
 mission_spec! {
     AreaSurvey(area_survey::AreaSurvey) = "area_survey",
@@ -181,6 +193,54 @@ pub struct CompileInput {
     /// At most `MAX_WAYPOINTS`.
     #[serde(default = "default_max_waypoints")]
     pub max_waypoints: usize,
+    /// Site limits for transit altitude and battery splitting.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<Limits>,
+}
+
+/// The site constraints the pipeline needs; names follow `validate::Constraints`
+/// and `validate::AglLimits`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Limits {
+    /// Default: 0.8 x the lowest height above ground of the pattern's waypoints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_agl_m: Option<f64>,
+    /// Default: 120 m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_agl_m: Option<f64>,
+    /// Altitude above home. Default: none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ceiling_m: Option<f64>,
+    /// Needed by `modifiers.split_by_battery`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub battery: Option<Battery>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Battery {
+    pub battery_wh: f64,
+    pub cruise_power_w: f64,
+    pub reserve_pct: f64,
+}
+
+impl Limits {
+    pub fn check(&self) -> Result<(), String> {
+        for (name, v) in [
+            ("limits.min_agl_m", self.min_agl_m),
+            ("limits.max_agl_m", self.max_agl_m),
+            ("limits.ceiling_m", self.ceiling_m),
+        ] {
+            v.map_or(Ok(()), |v| in_range(name, v, 0.0, 9000.0))?;
+        }
+        if let Some(b) = self.battery {
+            positive_up_to("limits.battery.battery_wh", b.battery_wh, 100_000.0)?;
+            positive_up_to("limits.battery.cruise_power_w", b.cruise_power_w, 100_000.0)?;
+            in_range("limits.battery.reserve_pct", b.reserve_pct, 0.0, 99.0)?;
+        }
+        Ok(())
+    }
 }
 
 /// `CompiledMission.waypoints` limit in `src/lib/schema/mission-v2.ts`.

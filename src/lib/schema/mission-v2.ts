@@ -20,6 +20,20 @@ export const EngineWaypoint = z
   .strict();
 export type EngineWaypoint = z.infer<typeof EngineWaypoint>;
 
+// One battery's worth of `waypoints`; each flight starts and ends at home.
+export const Flight = z
+  .object({
+    first: z.number().int().min(0),
+    count: z.number().int().min(1),
+    // Transit waypoints at the start and end of the flight.
+    transit_out: z.number().int().min(0),
+    transit_back: z.number().int().min(0),
+    // Where the flight picks up the unsplit, transit-free route (0-based).
+    resume_index: z.number().int().min(0),
+  })
+  .strict();
+export type Flight = z.infer<typeof Flight>;
+
 export const CompiledMission = z
   .object({
     pattern: z.enum(PATTERNS),
@@ -28,6 +42,9 @@ export const CompiledMission = z
     meta: z.record(z.string(), z.number()),
     warnings: z.array(z.string()),
     envelope: Envelope.optional(),
+    // Set only when the route is split: `waypoints` then holds the flights in
+    // order. Absent means one flight.
+    flights: z.array(Flight).min(1).max(999).optional(),
   })
   .strict();
 export type CompiledMission = z.infer<typeof CompiledMission>;

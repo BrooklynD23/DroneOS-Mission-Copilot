@@ -265,9 +265,11 @@ fn common_fields_are_range_checked() {
 
 #[test]
 fn unimplemented_patterns_say_so() {
+    // The WAVE-09 patterns are left out: their own test files cover them.
+    const LATER: [&str; 4] = ["structure_scan", "facade_scan", "viewpoint_3d", "waypoints"];
     let mut n = 0;
     for (name, extra, _) in examples() {
-        if name == "area_survey" {
+        if !LATER.contains(&name) {
             continue;
         }
         let e = parse(&spec_json(name, &extra))
@@ -277,14 +279,14 @@ fn unimplemented_patterns_say_so() {
         assert_eq!(e, format!("pattern {name} not implemented yet"));
         n += 1;
     }
-    assert_eq!(n, 18);
+    assert_eq!(n, 4);
 }
 
 #[test]
 fn area_survey_never_ignores_options_silently() {
     let mut v = example("area_survey");
     v["gimbal"] = json!({"pitch_deg": -90, "mode": "fixed"});
-    v["modifiers"] = json!({"split_by_battery": true});
+    v["modifiers"] = json!({"partition": {"drones": 2}});
     let c = parse(&v)
         .unwrap()
         .compile(HOME, &Terrain::default(), 999)

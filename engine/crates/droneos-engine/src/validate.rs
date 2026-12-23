@@ -148,6 +148,48 @@ struct Stop<'a> {
     alt: f64,
 }
 
+/// The battery model's flight time: cruise, one climb and descent to the highest
+/// altitude above home, and the holds.
+pub fn flight_time_s(route_m: f64, max_alt_m: f64, hold_s: f64, speed_mps: f64) -> f64 {
+    route_m / speed_mps + (2.0 * max_alt_m) / CLIMB_RATE_MPS + hold_s
+}
+
+/// Would the straight leg home -> `p` (or `p` -> home when `landing`), flown to
+/// altitude `alt_m` above home, raise `terrain_clearance`? Same code as `validate`.
+pub(crate) fn home_leg_breaches(
+    t: &Terrain,
+    lim: AglLimits,
+    home: LatLon,
+    p: LatLon,
+    alt_m: f64,
+    landing: bool,
+) -> bool {
+    let stop = |ll, alt| Stop { id: "", ll, alt };
+    let stops = [stop(home, 0.0), stop(p, alt_m), stop(home, 0.0)];
+    let legs = [(0, &stops[0], &stops[1]), (1, &stops[1], &stops[2])];
+    let leg_m = [haversine_m(home, p), haversine_m(p, home)];
+    let mut out = Vec::new();
+    terrain_checks(&legs, &leg_m, t, lim, home, &mut out);
+    let leg = usize::from(landing);
+    out.iter()
+        .any(|v| v.code == ViolationCode::TerrainClearance && v.leg == Some(leg))
+}
+
+/// Lowest and highest ground on the straight segment `a` -> `b` (metres AMSL).
+pub(crate) fn ground_range(t: &Terrain, a: LatLon, b: LatLon) -> (f64, f64) {
+    let at = |f: f64| {
+        let z = t.elevation(LatLon::new(
+            a.lat + (b.lat - a.lat) * f,
+            a.lon + (b.lon - a.lon) * f,
+        ));
+        (z, z, z)
+    };
+    sample_fractions(t, a, b, haversine_m(a, b), at)
+        .into_iter()
+        .map(|f| at(f).0)
+        .fold((f64::MAX, f64::MIN), |(lo, hi), z| (lo.min(z), hi.max(z)))
+}
+
 pub fn validate(
     mission: &Mission,
     site: &Site,
@@ -283,7 +325,7 @@ pub fn validate(
         .map(|w| w.alt_m)
         .fold(f64::NEG_INFINITY, f64::max);
     let hold_s: f64 = wps.iter().map(|w| w.hold_s).sum();
-    let flight_s = route_m / mission.speed_mps + (2.0 * max_alt) / CLIMB_RATE_MPS + hold_s;
+    let flight_s = flight_time_s(route_m, max_alt, hold_s, mission.speed_mps);
     let energy_wh = flight_s / 3600.0 * c.cruise_power_w;
     let reserve_left = 100.0 * (1.0 - energy_wh / c.battery_wh);
     if reserve_left < c.reserve_pct {
