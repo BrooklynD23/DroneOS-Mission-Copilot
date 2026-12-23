@@ -11,7 +11,7 @@
 | WAVE-06 integration | passed | gate ok 2026-10-15 @447a4c0 |
 | WAVE-07 e2e-deploy-release | blocked-human | HUMAN-02 (Vercel deploy) verification failed, docs/HUMAN-02-vercel-deploy.md, exit 1: DEMO_URL unset (steps 1-7 not done/exported); deploy, export DEMO_URL, rerun WAVE-07 |
 | WAVE-08 engine-foundation | passed | gate ok 2026-12-23, two review rounds plus three small fixes checked by gate rerun only; GitHub CI and e2e not run |
-| WAVE-09 pattern-compilers | planned | — |
+| WAVE-09 pattern-compilers | passed | gate ok 2026-12-23 after two review rounds; last fix (sampling near home) checked by gate rerun and the reviewer repro only; e2e not run |
 | WAVE-10 world-data | planned | — |
 | WAVE-11 llm-spec-export | planned | — |
 | WAVE-12 viewer | planned | — |
@@ -38,6 +38,8 @@
 | 2026-10-15 | WAVE-07-e2e-deploy-release.md | blocked-human | HUMAN-02 (Vercel deploy) verification failed.   - Doc: docs/HUMAN-02-vercel-deploy.md   - Command (run from P3-droneos-mission-copilot): test -n "$DEMO_URL" && curl -fsS "$DEMO_URL/api/plan" | grep -q '"live_available"' && curl -fsS -o /dev/null "$DEMO_URL/replays/north-roof/manifest.json"   - Exit code: 1   - Output: none. DEMO_URL is unset in this shell, so the first test fails and curl never runs.   - Cause: HUMAN-02 steps 1-7 (Vercel deploy, export DEMO_URL, GitHub variable) are not done or not exported to this shell.   - Next: deploy on Vercel, export DEMO_URL=https://<project>.vercel.app in your shell profile, rerun the command, then rerun WAVE-07. |
 
 ## Log
+
+- 2026-12-23: WAVE-09 done: 15 patterns compile, with transit altitude and battery split; see HANDOFF-09-wave.md.
 
 - 2026-12-23: WAVE-08 built by Sonnet agents on `claude/vibrant-dirac-wkuxvk`; see HANDOFF-08-wave.md. Home legs are now checked for terrain clearance.
 

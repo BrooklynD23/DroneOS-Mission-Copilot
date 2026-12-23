@@ -336,3 +336,22 @@ proptest! {
         }
     }
 }
+
+/// Home on a 10 m wide ridge: the ground falls away within the first sample.
+#[test]
+fn a_take_off_from_a_narrow_ridge_top_is_not_flown_too_low_in_silence() {
+    let ridge = |_: f64, n: f64| if n.abs() < 1.0 { 410.0 } else { 400.0 };
+    let mut s = fixture("orbit");
+    s["center"] = serde_json::to_value(Enu::new(HOME).to_ll([0.0, 100.0])).unwrap();
+    s["radius_m"] = json!(30);
+    s["altitude"] = json!({"mode": "agl", "value_m": 8});
+    let i = input(spec(s), fine_grid(5.0, 200.0, ridge));
+    let c = compile_ok(&i);
+    let lowest = c.pattern_waypoints().len();
+    assert!(
+        c.waypoints.len() > lowest || c.warnings.iter().any(|w| w.contains("terrain_clearance")),
+        "{} waypoints, {:?}",
+        c.waypoints.len(),
+        c.warnings
+    );
+}

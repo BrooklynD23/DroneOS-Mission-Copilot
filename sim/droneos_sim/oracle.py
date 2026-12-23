@@ -95,7 +95,7 @@ def _takeoff_points(points: list[tuple[float, float, float]], min_agl_m: float) 
     """
     previous = 0.0
     for count, (height, alt, dist) in enumerate(points[:-1]):
-        climbing = previous <= height < min_agl_m and alt >= CLIMB_OUT_GRADIENT * dist
+        climbing = previous - 1e-9 <= height < min_agl_m and alt >= CLIMB_OUT_GRADIENT * dist
         if not (climbing and alt - height <= CLIMB_OUT_RISE_M):
             return count
         previous = height

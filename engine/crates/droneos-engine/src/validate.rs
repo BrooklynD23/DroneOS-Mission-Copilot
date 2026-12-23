@@ -14,6 +14,8 @@ pub const CLIMB_RATE_MPS: f64 = 2.5;
 /// Longest step between terrain samples along a leg; grid-line crossings and the
 /// extrema between them are sampled too, so no DEM cell is stepped over.
 pub const TERRAIN_SAMPLE_M: f64 = 10.0;
+/// Sample step within `TERRAIN_SAMPLE_M` of home, where take-off and landing happen.
+const HOME_SAMPLE_M: f64 = 0.5;
 /// Take-off / landing rule: smallest climb (altitude above home per horizontal
 /// metre from home) that counts as climbing out, so a low skim is at most
 /// `(min_agl_m + CLIMB_OUT_RISE_M) / CLIMB_OUT_GRADIENT` long.
@@ -456,7 +458,18 @@ fn terrain_checks(
             let rise = t.elevation(p) - home_ground;
             (alt - rise, alt, rise)
         };
-        let mut samples: Vec<(f64, f64, f64, f64)> = sample_fractions(t, a.ll, b.ll, *m, at)
+        // `last == 0` is an empty mission: home to home, nothing is flown.
+        let landing = *i == last;
+        let mut fractions = sample_fractions(t, a.ll, b.ll, *m, at);
+        // the take-off excuse is judged sample by sample, so sample the home end finely
+        if (*i == 0 || landing) && *m > 0.0 {
+            let near = (1..)
+                .map(|k| f64::from(k) * HOME_SAMPLE_M)
+                .take_while(|&d| d <= TERRAIN_SAMPLE_M && d < *m);
+            fractions.extend(near.map(|d| if landing { 1.0 - d / m } else { d / m }));
+            fractions.sort_by(f64::total_cmp);
+        }
+        let mut samples: Vec<(f64, f64, f64, f64)> = fractions
             .into_iter()
             .map(|f| {
                 let (agl, alt, rise) = at(f);
@@ -464,8 +477,6 @@ fn terrain_checks(
             })
             .collect();
         let hi = samples.iter().map(|s| s.1).fold(f64::MIN, f64::max);
-        // `last == 0` is an empty mission: home to home, nothing is flown.
-        let landing = *i == last;
         if landing {
             samples.reverse(); // walk the landing leg from home, like the take-off leg
         }
