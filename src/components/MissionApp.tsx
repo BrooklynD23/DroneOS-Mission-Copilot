@@ -7,6 +7,7 @@ import { startEngine } from "@/lib/engine/client";
 import type { ExportFormat } from "@/lib/engine/worker-handler";
 import {
   canAutoFix,
+  exportBlocker,
   type FlowEvent,
   type FlowState,
   initialFlow,
@@ -242,7 +243,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
 
   const onSpec = async (spec: MissionSpec) => {
     dispatch({ type: "EDIT_SPEC", spec });
-    setExportError(null);
+    clearFlight();
     try {
       const site = await siteOf(scenario);
       const out = await engine().spec({ spec, scenario, site });
@@ -255,7 +256,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
 
   const onExport = async (format: ExportFormat, flight?: number) => {
     const { compiled, spec } = flow;
-    if (!compiled || !spec || flow.stale || !flow.validation?.ok) return;
+    if (!compiled || !spec || exportBlocker(flow)) return;
     setExportError(null);
     try {
       const site = await siteOf(scenario);
@@ -278,9 +279,11 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
 
   const onApprove = async () => {
     const mission = flow.mission;
-    if (!mission || flow.stale || !flow.validation?.ok) return;
+    if (flow.stale || !flow.validation?.ok) return;
     dispatch({ type: "APPROVE" });
     setNotice(null);
+    // Split, long or fast routes have no mission: approved, but not replayed.
+    if (!mission) return;
     try {
       const recorded = await loadReplay(scenario.id);
       let next: Replay;
@@ -328,13 +331,6 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   };
 
   const route = routeOf(replay?.mission ?? flow.mission, flow.compiled);
-  const exportBlocked = flow.stale
-    ? "the route does not match the parameters yet."
-    : !flow.validation?.ok
-      ? `${flow.validation?.violations.length} violation(s) must be fixed first.`
-      : busy
-        ? "planning is still running."
-        : undefined;
   const badIds = (flow.validation?.violations ?? []).flatMap((v) =>
     v.waypoint_id ? [v.waypoint_id] : [],
   );
@@ -354,7 +350,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           geofence={scenario.constraints.geofence}
           noFly={scenario.constraints.no_fly}
           area={flow.area ?? scenario.area}
-          editableArea={idle || flow.phase === "review"}
+          editableArea={idle}
           onAreaChange={(area) => dispatch({ type: "SET_AREA", area })}
           path={route}
           badWaypointIds={replay ? [] : badIds}
@@ -415,7 +411,11 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
               source={flow.source}
               spec={flow.spec}
               warnings={flow.compiled?.warnings ?? []}
-              disabled={flow.phase !== "review"}
+              // With no replay running, an approved route stays editable.
+              disabled={
+                flow.phase !== "review" &&
+                !(flow.phase === "approved" && !flow.mission)
+              }
               compiling={!!flow.stale && !flow.editError}
               error={flow.editError}
               onSpec={onSpec}
@@ -427,8 +427,10 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
               blocker={
                 flow.stale
                   ? "the route does not match the parameters yet."
-                  : replayBlocker(flow.mission, flow.compiled)
+                  : undefined
               }
+              note={replayBlocker(flow.mission, flow.compiled)}
+              approved={["approved", "flying", "report"].includes(flow.phase)}
               validation={flow.validation}
               diffs={flow.diffs}
               round={flow.round}
@@ -451,7 +453,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           {flow.compiled && flow.source === "spec" && (
             <ExportBar
               flights={flow.compiled.flights?.length ?? 1}
-              blocked={exportBlocked}
+              blocked={exportBlocker(flow)}
               error={exportError}
               onExport={onExport}
             />

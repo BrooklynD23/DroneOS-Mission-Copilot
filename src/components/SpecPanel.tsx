@@ -30,7 +30,8 @@ function Input({
   id: string;
   field: Field;
   disabled: boolean;
-  onValue: (raw: string) => void;
+  /** False when the value was refused. */
+  onValue: (raw: string) => boolean;
 }) {
   const [draft, setDraft] = useState(field.value);
   const [seen, setSeen] = useState(field.value);
@@ -57,7 +58,7 @@ function Input({
     );
   }
   const commit = () => {
-    if (draft !== field.value) onValue(draft);
+    if (draft !== field.value && !onValue(draft)) setDraft(field.value);
   };
   return (
     <input
@@ -101,6 +102,7 @@ export function SpecPanel(p: SpecPanelProps) {
                     const out = applyField(spec, f.key, raw);
                     setInvalid(out.ok ? null : out.error);
                     if (out.ok) p.onSpec(out.spec);
+                    return out.ok;
                   }}
                 />
               </label>

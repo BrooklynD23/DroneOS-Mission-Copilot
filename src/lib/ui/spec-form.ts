@@ -127,7 +127,7 @@ export function applyField(
   if (parsed.success) return { ok: true, spec: parsed.data };
   return {
     ok: false,
-    error: `${field.label}: ${parsed.error.issues[0]?.message}`,
+    error: `${field.label}: ${parsed.error.issues[0]?.message}. The previous value (${field.value || "auto"}) was kept.`,
   };
 }
 

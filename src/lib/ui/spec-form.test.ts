@@ -103,6 +103,11 @@ describe("applyField", () => {
     });
     expect(applyField(survey, "speed_mps", "")).toMatchObject({ ok: false });
   });
+
+  it("says the previous value was kept", () => {
+    const out = applyField(survey, "side_overlap", "2");
+    expect(!out.ok && out.error).toMatch(/previous value \(0\.\d+\) was kept/);
+  });
 });
 
 const compiled = {

@@ -10,6 +10,9 @@ export type ReviewPanelProps = {
   waypoints: readonly Waypoint[];
   /** Why this route cannot be approved even without violations. */
   blocker?: string;
+  /** Something to know before approving; does not block. */
+  note?: string;
+  approved: boolean;
   validation: ValidationResult;
   diffs: readonly RepairDiff[];
   round: number;
@@ -51,6 +54,12 @@ export function ReviewPanel(p: ReviewPanelProps) {
         </tbody>
       </table>
       <DiffView diffs={p.diffs} />
+      {p.note && <p className={styles.reason}>{p.note}</p>}
+      {p.approved && (
+        <p role="status" className={styles.reason}>
+          <span aria-hidden="true">✓</span> Mission approved.
+        </p>
+      )}
       <div className={styles.actions}>
         {p.canRepair && (
           <button type="button" disabled={p.busy} onClick={p.onRepair}>

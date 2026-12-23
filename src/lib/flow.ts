@@ -76,6 +76,19 @@ export function canAutoFix(s: FlowState): boolean {
   return s.round === 2 || s.error?.code === "replay_miss";
 }
 
+const APPROVED: readonly Phase[] = ["approved", "flying", "report"];
+
+/** Why export is off; only an approved route may leave the app. */
+export function exportBlocker(s: FlowState): string | undefined {
+  if (s.stale) return "the route does not match the parameters yet.";
+  if (!s.validation?.ok)
+    return `${s.validation?.violations.length} violation(s) must be fixed first.`;
+  if (s.phase === "planning" || s.phase === "repairing")
+    return "planning is still running.";
+  if (!APPROVED.includes(s.phase)) return "approve the mission first.";
+  return undefined;
+}
+
 export function reduce(s: FlowState, e: FlowEvent): FlowState {
   switch (e.type) {
     case "SELECT_SCENARIO":
@@ -84,7 +97,9 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
       return initialFlow(s.scenarioId);
     case "SET_REQUEST":
       return { ...s, request: e.request };
+    // The route was made for this area, so it is fixed once planning starts.
     case "SET_AREA":
+      if (s.phase !== "idle") return s;
       return { ...s, area: e.area };
     case "PLAN_START":
       if (s.phase !== "idle") return s;
@@ -102,9 +117,10 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
         error: undefined,
       };
     case "EDIT_SPEC":
-      if (s.phase !== "review") return s;
+      if (s.phase !== "review" && !APPROVED.includes(s.phase)) return s;
       return {
         ...s,
+        phase: "review",
         spec: e.spec,
         stale: true,
         editError: undefined,
@@ -153,7 +169,7 @@ export function reduce(s: FlowState, e: FlowEvent): FlowState {
     case "APPROVE":
       if (
         s.phase !== "review" ||
-        !s.mission ||
+        !(s.mission || s.compiled) ||
         s.stale ||
         !s.validation?.ok ||
         s.validation.violations.length > 0

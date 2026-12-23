@@ -7,6 +7,9 @@ test.beforeEach(async ({ page }, testInfo) => setup(page, testInfo));
 const waypoints = (page: Page) => page.getByText(/^Waypoints \(\d+\)$/);
 const exportPlan = (page: Page) =>
   page.getByRole("button", { name: /Export QGroundControl \.plan/ });
+const exportKmz = (page: Page) =>
+  page.getByRole("button", { name: /Export DJI \.kmz/ });
+const approve = (page: Page) => page.getByRole("button", { name: "Approve" });
 
 async function planField(page: Page) {
   await page.goto("/");
@@ -44,6 +47,12 @@ test("spec preset: edit, recompile in the worker, export", async ({ page }) => {
   expect(workers.length).toBe(1);
 
   await expect(page.getByText(/not yet verified against/)).toBeVisible();
+  await expect(exportPlan(page)).toBeDisabled();
+  await expect(exportKmz(page)).toBeDisabled();
+  await expect(
+    page.getByText("Export disabled: approve the mission first."),
+  ).toBeVisible();
+  await approve(page).click();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     exportPlan(page).click(),
@@ -66,7 +75,7 @@ test("spec preset: edit, recompile in the worker, export", async ({ page }) => {
 
 test("violations disable export and approve", async ({ page }) => {
   await planField(page);
-  await expect(exportPlan(page)).toBeEnabled();
+  await expect(approve(page)).toBeEnabled();
   const gsd = page.getByLabel("Ground sample distance (cm)");
   await gsd.fill("5"); // about 91 m, over the 40 m ceiling
   await gsd.press("Enter");
@@ -75,7 +84,7 @@ test("violations disable export and approve", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
 });
 
-test("a route the replay cannot take is shown, not reported as an error", async ({
+test("a route the replay cannot take is approved, exported, then revoked by an edit", async ({
   page,
 }) => {
   await planField(page);
@@ -83,6 +92,31 @@ test("a route the replay cannot take is shown, not reported as an error", async 
   await speed.fill("20");
   await speed.press("Enter");
   await expect(page.getByText(/cannot be replayed here/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Approve" })).toBeDisabled();
+  await expect(exportPlan(page)).toBeDisabled();
+  await approve(page).click();
+  await expect(page.getByText("Mission approved.")).toBeVisible();
   await expect(exportPlan(page)).toBeEnabled();
+  await speed.fill("18");
+  await speed.press("Enter");
+  await expect(page.getByText("Mission approved.")).toBeHidden();
+  await expect(exportPlan(page)).toBeDisabled();
+  await expect(approve(page)).toBeEnabled();
+});
+
+test("an invalid edit restores the field and says so", async ({ page }) => {
+  await planField(page);
+  const overlap = page.getByLabel("Side overlap (0 to 0.95)");
+  const before = await overlap.inputValue();
+  await overlap.fill("2");
+  await overlap.press("Enter");
+  await expect(page.getByText(/previous value .* was kept/)).toBeVisible();
+  await expect(overlap).toHaveValue(before);
+});
+
+test("the area cannot be redrawn once a route exists", async ({ page }) => {
+  const handles = page.locator(".leaflet-marker-draggable");
+  await page.goto("/");
+  await expect(handles.first()).toBeVisible();
+  await planField(page);
+  await expect(handles).toHaveCount(0);
 });

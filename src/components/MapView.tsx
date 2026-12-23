@@ -146,6 +146,8 @@ export function MapView(props: MapViewProps) {
     }
     return () => {
       area.off("pm:edit");
+      // Geoman keeps its drag handles on the map unless told to drop them.
+      area.pm.disable();
       layers.eachLayer((l: Layer) => l.off());
     };
   }, [ready, props]);

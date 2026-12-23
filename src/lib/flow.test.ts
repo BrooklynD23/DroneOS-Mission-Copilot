@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canAutoFix, type FlowState, initialFlow, reduce } from "./flow";
+import {
+  canAutoFix,
+  exportBlocker,
+  type FlowState,
+  initialFlow,
+  reduce,
+} from "./flow";
 import type { Mission } from "./schema/mission";
 import type { RepairDiff, ValidationResult } from "./schema/validation";
 
@@ -177,10 +183,10 @@ describe("flow spec edits", () => {
   });
   const editing = reduce(base, { type: "EDIT_SPEC", spec: next });
 
-  it("keeps a compiled route that has no mission, and cannot approve it", () => {
+  it("keeps a compiled route that has no mission, and can approve it", () => {
     expect(base.phase).toBe("review");
     expect(base.compiled).toBe(compiled);
-    expect(reduce(base, { type: "APPROVE" }).phase).toBe("review");
+    expect(reduce(base, { type: "APPROVE" }).phase).toBe("approved");
     const repairing = reduce(
       { ...base, validation: bad },
       { type: "REPAIR_START" },
@@ -226,6 +232,36 @@ describe("flow spec edits", () => {
     expect(reduce(editing, { type: "EDIT_FAIL", spec, message: "old" })).toBe(
       editing,
     );
+  });
+
+  it("blocks approval of a route with violations and no mission", () => {
+    const s = { ...base, validation: bad };
+    expect(reduce(s, { type: "APPROVE" })).toBe(s);
+  });
+
+  it("blocks export until approved, with the reason", () => {
+    expect(exportBlocker(base)).toBe("approve the mission first.");
+    expect(exportBlocker({ ...base, validation: bad })).toMatch(/violation/);
+    expect(exportBlocker(editing)).toMatch(/does not match/);
+    expect(exportBlocker({ ...base, phase: "repairing" })).toMatch(/planning/);
+    for (const phase of ["approved", "flying", "report"] as const)
+      expect(exportBlocker({ ...base, phase })).toBeUndefined();
+  });
+
+  it("revokes approval when the route is edited", () => {
+    for (const phase of ["approved", "flying", "report"] as const) {
+      const s = reduce({ ...base, phase }, { type: "EDIT_SPEC", spec: next });
+      expect(s).toMatchObject({ phase: "review", stale: true });
+      expect(exportBlocker(s)).toBeDefined();
+    }
+  });
+
+  it("does not take a redrawn area once a route exists", () => {
+    const area = [[0, 0]] as never;
+    for (const phase of ["review", "approved", "report"] as const) {
+      const s = { ...base, phase };
+      expect(reduce(s, { type: "SET_AREA", area })).toBe(s);
+    }
   });
 
   it("ignores edits outside review", () => {
