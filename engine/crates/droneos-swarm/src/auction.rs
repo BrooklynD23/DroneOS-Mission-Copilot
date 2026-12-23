@@ -13,7 +13,7 @@ pub struct Bidder {
     pub queued_m: f64,
 }
 
-fn majority(bidders: &[Bidder], links: &[Vec<bool>]) -> Vec<Bidder> {
+pub(crate) fn majority(bidders: &[Bidder], links: &[Vec<bool>]) -> Vec<Bidder> {
     let mut left = bidders.to_vec();
     while let Some(first) = left.pop() {
         let mut group = vec![first];

@@ -19,6 +19,8 @@ No difference (learned minus baseline is at most 0). Simple baseline: CBBA-lite 
 | `baseline` | CBBA-lite auction: orphaned cells become follow-on sorties of reachable drones |
 | `learned:<sha256>` | Auction off; the policy of a `PolicyFile` proposes waypoints to flying drones ([INTERFACE-01 §3](INTERFACE-01-neurogenesis.md)); validator and guard may refuse them |
 
+Only `learned:` records written by `swarm-eval` count for E4: it loads the file, checks its checksum and provenance, and drives the run itself. The same label set through the Python API is self-declared and does not count.
+
 Held equal: scenario, start layout, fault schedule, seed, onboard runtime, guard, altitude layers. Trained elsewhere (PLAN-10 D25); this repository holds no training code.
 
 **The arms do not have the same means (open, must be settled before preregistration):** the auction can give a landed or waiting drone a new sortie; the policy can only divert a drone that is already flying, within the battery of its current sortie.
@@ -56,13 +58,15 @@ Paired difference per (schedule, layout, seed), averaged over held-out pairs; pe
 - Any breach in either arm: stop, report it, fix, rerun everything; held-out schedules already seen are then replaced.
 
 ## To fix before preregistration
-From the baseline set (see `summary.json`):
+From the baseline set (see `summary.json`) and the Wave 16 review:
 1. Freeze D̃_H and G (D21) and set `metrics_version`.
 2. Headroom: where CBBA-lite already reaches the matched-null `P`, a learned arm cannot beat it. Harder objectives or tighter batteries are needed.
 3. Some schedules cost no coverage (`P_dmg = P_pre`), so D̃_H is undefined there.
 4. Where cells are missed without the swarm knowing (claimed but not truly passed), neither the auction nor the policy observation can see them.
 5. The unequal means of the two arms (see "Arms").
 6. Waypoint proposals under GNSS loss or spoofing can breach the fence or a no-fly zone (known limit, [HANDOFF-15](HANDOFF-15-wave.md)). Breaching runs are invalid and must be reported.
+7. The current held-out schedules and their seeds have been seen (baseline runs and review probes). Commit new held-out schedules and seeds before preregistration; design and tune only on the training schedules.
+8. Claims are gossiped over links, but the list of cells without a drone is still known to every drone without one. Model it or keep it as a stated assumption.
 
 ## Ethics checklist
 Ethics gate (INTERFACE-01 §7): Benign tasks only: coverage, mapping, search and rescue. No pursuit, targeting, or adversarial counter-drone tasks. Simulation only.

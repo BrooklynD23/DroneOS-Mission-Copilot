@@ -115,6 +115,21 @@ pub fn scenario_from_json(json: &str, terrain: Option<Terrain>) -> Result<SwarmS
         return Err(fail("no drones".into()));
     };
     let (home, airframe) = (first.home, first.airframe);
+    let mut ids = std::collections::BTreeSet::new();
+    if !j
+        .drones
+        .iter()
+        .all(|d| !d.id.is_empty() && ids.insert(&d.id))
+    {
+        return Err(fail("every drone id must be unique and not empty".into()));
+    }
+    // negated so that NaN is refused too
+    if j.drones
+        .iter()
+        .any(|d| !(d.home.lat.abs() <= 90.0 && d.home.lon.abs() <= 180.0))
+    {
+        return Err(fail("a drone home is not a latitude and longitude".into()));
+    }
     // ponytail: one airframe per swarm; per-drone frames when an experiment mixes them
     if j.drones.iter().any(|d| d.airframe != airframe) {
         return Err(fail("all drones must share one airframe".into()));

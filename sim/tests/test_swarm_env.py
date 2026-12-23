@@ -6,6 +6,8 @@ import droneos_swarm
 import numpy as np
 import pytest
 
+from droneos_sim.experiments import e4_baseline
+
 HOME = {"lat": 47.397742, "lon": 8.545594}
 
 
@@ -217,3 +219,62 @@ def test_unknown_scenario_key_is_refused():
     s["extra"] = 1
     with pytest.raises(ValueError, match="scenario"):
         droneos_swarm.SwarmEnv(s, 1)
+
+
+def _episode_record(env, action=None):
+    obs, done = env.reset(), False
+    while not done:
+        obs, _, done, _ = env.step({} if action is None else {d: action for d in obs})
+    return env.record()
+
+
+@pytest.mark.parametrize("layout", ["line", "box"])
+@pytest.mark.parametrize("schedule", [s["id"] for s in e4_baseline.schedules()])
+def test_a_tiny_action_scores_like_no_action(schedule, layout):
+    """Passed cells count the same whether or not a proposal was accepted."""
+    s = e4_baseline.scenario(layout)
+    faults = next(f for f in e4_baseline.schedules() if f["id"] == schedule)
+    seed = e4_baseline.seed_of(s["id"], schedule, layout, 0)
+    env = droneos_swarm.SwarmEnv(s, seed, faults=faults, layout_id=layout)
+    plain = _episode_record(env)
+    tiny = _episode_record(env, [1e-9, 0.0])
+    assert plain["P"] == plain["P_dmg"]
+    assert tiny["P"] == plain["P"]
+
+
+@pytest.mark.parametrize(
+    "change,why",
+    [
+        (lambda s: s["drones"][1].update(id="d1"), "drone id"),
+        (lambda s: s["drones"][1].update(id=""), "drone id"),
+        (lambda s: s["drones"][1]["home"].update(lat=1e300), "home"),
+        (lambda s: s["drones"][1]["home"].update(lat=91), "home"),
+        (lambda s: s["drones"][1]["home"].update(lon=-181), "home"),
+    ],
+)
+def test_bad_drone_ids_and_homes_are_refused(change, why):
+    s = scenario()
+    change(s)
+    with pytest.raises(ValueError, match=why):
+        droneos_swarm.SwarmEnv(s, 1)
+
+
+def test_a_policy_label_is_refused_while_the_auction_is_on():
+    env = droneos_swarm.SwarmEnv(scenario(), 1, recovery="cbba")
+    finish(env)
+    with pytest.raises(ValueError, match="recovery"):
+        env.record(policy_sha256="a" * 64)
+    env = droneos_swarm.SwarmEnv(scenario(), 1)
+    finish(env)
+    assert env.record(policy_sha256="a" * 64)["arm"] == "learned:" + "a" * 64
+
+
+def test_batch_takes_a_layout_id_per_environment():
+    batch = droneos_swarm.SwarmEnvBatch([scenario()] * 2, [1, 2], layout_ids=["line", "box"])
+    batch.reset()
+    dones = np.zeros(2, dtype=bool)
+    while not dones.all():
+        _, _, dones, _ = batch.step([{}, {}])
+    assert [batch.record(i)["layout_id"] for i in range(2)] == ["line", "box"]
+    with pytest.raises(ValueError, match="layout"):
+        droneos_swarm.SwarmEnvBatch([scenario()], [1], layout_ids=["a", "b"])

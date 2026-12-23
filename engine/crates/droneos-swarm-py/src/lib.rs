@@ -201,17 +201,23 @@ fn same_len(n: usize, got: usize, what: &str) -> PyResult<()> {
 #[pymethods]
 impl SwarmEnvBatch {
     #[new]
-    #[pyo3(signature = (scenarios, seeds, *, faults=None, recovery="none", terrain=None))]
+    #[pyo3(signature = (
+        scenarios, seeds, *, faults=None, recovery="none", layout_ids=None, terrain=None
+    ))]
     fn new(
         scenarios: Vec<Bound<'_, PyAny>>,
         seeds: Vec<u64>,
         faults: Option<Vec<Bound<'_, PyAny>>>,
         recovery: &str,
+        layout_ids: Option<Vec<String>>,
         terrain: Option<&Bound<'_, PyAny>>,
     ) -> PyResult<Self> {
         same_len(scenarios.len(), seeds.len(), "seeds")?;
         if let Some(f) = &faults {
             same_len(scenarios.len(), f.len(), "fault schedules")?;
+        }
+        if let Some(l) = &layout_ids {
+            same_len(scenarios.len(), l.len(), "layout ids")?;
         }
         let episodes = scenarios
             .iter()
@@ -219,7 +225,8 @@ impl SwarmEnvBatch {
             .enumerate()
             .map(|(i, (s, seed))| {
                 let f = faults.as_ref().map(|f| &f[i]);
-                episode(s, seed, f, recovery, "l0", terrain)
+                let layout = layout_ids.as_ref().map_or("l0", |l| l[i].as_str());
+                episode(s, seed, f, recovery, layout, terrain)
             })
             .collect::<PyResult<_>>()?;
         Ok(Self { episodes })

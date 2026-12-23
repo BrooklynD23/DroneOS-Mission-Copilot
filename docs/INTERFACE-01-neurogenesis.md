@@ -25,8 +25,9 @@ env = droneos_swarm.SwarmEnv(scenario: dict, seed: int, faults=None,      # §5 
                              recovery="none"|"cbba", layout_id="l0", terrain=None)
 obs = env.reset()                                  # dict[drone_id] -> float32 array, fields OBS_FIELDS
 obs, reward, done, info = env.step(actions)        # dict[drone_id] -> [d_east_m, d_north_m]
-record = env.record(policy_sha256=None)            # §5 RunRecord dict, only once done
-batch = droneos_swarm.SwarmEnvBatch(scenarios, seeds, faults=None, recovery="none", terrain=None)
+record = env.record(policy_sha256=None)            # §5 RunRecord dict, only once done; a sha256 needs recovery="none"
+batch = droneos_swarm.SwarmEnvBatch(scenarios, seeds, faults=None, recovery="none",
+                                    layout_ids=None, terrain=None)
 obs_list, rewards, dones, infos = batch.step(list_of_action_dicts)
 record = batch.record(index)
 ```
@@ -35,14 +36,18 @@ One step is one second. No GPU code inside the environment; policies run outside
 
 | Item | Definition |
 |---|---|
-| Observation (`obs_spec.fields`, in order) | `east_m`, `north_m` (estimate, about drone 1's home), `agl_m`, `sigma_m`, `battery_pct`, `link_age_s`, `flying`, `target_de_m`, `target_dn_m` (current mission waypoint, relative), `orphan_de_m`, `orphan_dn_m` (nearest cell without a drone and not claimed, relative), `orphan_frac`, `claimed_frac` |
+| Observation (`obs_spec.fields`, in order) | `east_m`, `north_m` (estimate, about drone 1's home), `agl_m`, `sigma_m`, `battery_pct`, `link_age_s`, `flying`, `target_de_m`, `target_dn_m` (current mission waypoint, relative), `orphan_de_m`, `orphan_dn_m` (nearest cell without a drone that this drone knows no claim for, relative), `orphan_frac`, `claimed_frac` (both by this drone's own view) |
 | Action (`action_spec`, length 2) | Offset in metres from the drone's current mission waypoint. `[0, 0]` or no entry = continue. The height is not an action: each drone keeps its deconfliction layer |
 | What applies an action | Engine validator (`check_route`), then `Guard::proposal_clear` and the guard, as in the single-drone harness. Refused while the drone holds, returns, lands or is on the ground. A proposal cannot launch a drone |
+| Coverage and claims | Every cell a flying drone passes counts, its own or not, proposal or not, in every run: the true position scores it, the estimate claims it |
+| What a drone knows | Its own claims plus those heard on peer beacons (range, loss, latency, peer-link faults); the policy observations and the auction go by these views. **Not modelled:** which cells have no drone (the orphan list) is known to every drone without a link |
 | `reward` | Gain in true coverage (one scalar for the swarm) |
 | `info` | `proposals_accepted`, `proposals_rejected`, `invalid_actions` (this step); `breaches`, `collisions` (episode so far). No comms graph and no alive mask (still held for the owner) |
 | `recovery` | `"none"`: orphaned cells stay open for the policy. `"cbba"`: the baseline auction |
 
 What the §5 scenario does not carry is assumed: cells every 50 m along the pattern, 350 W cruise power, speed from `spec.speed_mps`, one airframe per swarm, the pattern's altitude ignored in favour of the layers, no jitter or bit errors on the peer link. A `site_pack_id` scenario, or a synthetic one with relief, needs `terrain=` (the pack's `terrain.json`); flat synthetic ground is at 0 m.
+
+**A `learned:` label from Python is self-declared:** the environment never sees the policy file and cannot check that it drove the episode. Only records written by `swarm-eval` count for E4.
 
 Policy-in-the-loop evaluation (T16.3): `droneos_harness::policy_arm`, run by `cargo run --release -p droneos-swarm --bin swarm-eval -- --arm learned:<policy.json> --baseline <dir> --out runs.jsonl` on the same scenarios, schedules, layouts and seeds as the stored baseline records.
 
@@ -116,4 +121,4 @@ Benign tasks only: coverage, mapping, search and rescue. No pursuit, targeting, 
 | 0.1.0-draft | 2026-12-14 | DroneOS | First draft; metrics provisional; sent to NeuroGenesis for review |
 | 0.2.0-draft | 2026-12-14 | DroneOS | Separate applications (owner decision 2026-12-14, recorded on the NeuroGenesis side as DD-18): DroneOS-only, not R3, not K2; ownership and workstation sections rewritten. NeuroGenesis review suggestions (emit P(t) curves and raw P₋ᵢ and leave D̃_H/G to analysis code; signed I_i; G averaged over start layouts; comms graph and alive mask in `info`; centralised mode; grid view; search-and-rescue targets as abstract beacon cells only) are **held for an owner decision** |
 | 0.3.0-draft | 2026-12-14 | DroneOS | Owner decisions D21 and D25. D21: D̃_H and G wait for the NeuroGenesis frozen definitions; the environment records raw `P(t)` curves and signed `P_{−i}`, and metrics are versioned functions over stored records (this adopts the review's raw-data, signed-impact and layout-averaging points). D25: training lives in a separate swarm training project; `PolicyFile` with provenance added; held-out schedules can never appear in training provenance |
-| 0.4.0-draft | 2026-12-23 | DroneOS | WAVE-16: §3 as built (keyword arguments, observation and 2-value offset action, `info`); `interface_version` in every RunRecord; arm `external` |
+| 0.4.0-draft | 2026-12-23 | DroneOS | WAVE-16: §3 as built (keyword arguments, observation and 2-value offset action, `info`); `interface_version` in every RunRecord; arm `external`. Gate review fixes: passed cells count alike with and without proposals; per-drone claim views gossiped over links; no `learned:` label with the auction on |

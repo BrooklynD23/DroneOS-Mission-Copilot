@@ -10,8 +10,8 @@
  "schedules": {
   "camera": {
    "held_out": true,
-   "mean_P": 1.0,
-   "mean_P_dmg": 0.756410256,
+   "mean_P": 0.995726496,
+   "mean_P_dmg": 0.794871795,
    "mean_P_pre": 1.0,
    "no_gain_over_floor": 0,
    "records_with_breaches": 0,
@@ -22,8 +22,8 @@
   },
   "d2d_and_motor": {
    "held_out": true,
-   "mean_P": 1.0,
-   "mean_P_dmg": 0.756410256,
+   "mean_P": 0.995726496,
+   "mean_P_dmg": 0.799145299,
    "mean_P_pre": 1.0,
    "no_gain_over_floor": 0,
    "records_with_breaches": 0,
@@ -35,7 +35,7 @@
   "link_loss": {
    "held_out": false,
    "mean_P": 1.0,
-   "mean_P_dmg": 0.756410256,
+   "mean_P_dmg": 0.794871795,
    "mean_P_pre": 1.0,
    "no_gain_over_floor": 0,
    "records_with_breaches": 0,
@@ -46,8 +46,8 @@
   },
   "motor_out": {
    "held_out": false,
-   "mean_P": 1.0,
-   "mean_P_dmg": 0.713675214,
+   "mean_P": 0.995726496,
+   "mean_P_dmg": 0.764957265,
    "mean_P_pre": 1.0,
    "no_gain_over_floor": 0,
    "records_with_breaches": 0,
@@ -82,8 +82,8 @@
   },
   "spoof_ramp": {
    "held_out": true,
-   "mean_P": 0.91025641,
-   "mean_P_dmg": 0.91025641,
+   "mean_P": 0.927350427,
+   "mean_P_dmg": 0.927350427,
    "mean_P_pre": 1.0,
    "no_gain_over_floor": 6,
    "records_with_breaches": 0,

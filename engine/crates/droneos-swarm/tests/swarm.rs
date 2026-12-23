@@ -337,3 +337,32 @@ fn an_untouched_episode_with_recovery_is_the_baseline_record() {
         record(&s, &faults, 3, "l0").unwrap()
     );
 }
+
+/// PLAN-12 §7: claims are gossiped over links. What a drone observes is its own
+/// view, not every claim in the swarm.
+#[test]
+fn claims_reach_another_drone_only_over_a_link() {
+    let claimed = |comms: LinkParams| -> Vec<f32> {
+        let mut s = quad(scenario(0, 3));
+        s.comms = comms;
+        let mut e = Episode::new(s, none(), 1, "l0", false).unwrap();
+        while !e.done() {
+            e.step(&[]).unwrap();
+        }
+        let k = droneos_harness::policy_arm::OBS_FIELDS
+            .iter()
+            .position(|&f| f == "claimed_frac")
+            .unwrap();
+        e.obs().iter().map(|o| o[k]).collect()
+    };
+    let linked = claimed(LinkParams::PERFECT);
+    let all = linked[0];
+    assert!(all > 0.5 && linked.iter().all(|&f| f == all), "{linked:?}");
+    let cut = claimed(LinkParams {
+        range_m: 1e-6,
+        ..LinkParams::PERFECT
+    });
+    // no link: each drone knows only what it flew (the third never takes off)
+    assert!(cut.iter().all(|&f| f < 0.6 * all), "{cut:?} of {all}");
+    assert!(cut.iter().sum::<f32>() > 0.9 * all, "{cut:?} of {all}");
+}

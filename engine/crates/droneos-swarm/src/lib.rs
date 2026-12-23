@@ -8,7 +8,9 @@
 //! - ponytail: a flying drone's route is not changed; reassigned cells are a
 //!   follow-on sortie from home on the energy it has left (no battery swap).
 //! - ponytail: a dropout is noticed when its sortie ends, not when the fault
-//!   begins, and every drone then knows which cells were left.
+//!   begins, and every drone then knows which cells were left, link or no link.
+//! - Claims of passed cells are gossiped on the peer beacons; each drone has its
+//!   own view. The auction goes by what its bidding group knows.
 //! - ponytail: take-off is not modelled (as in the harness), so deconfliction by
 //!   altitude layer and launch window does not cover the climb.
 //! - A ramping fault already active at launch restarts its ramp in the sortie
@@ -302,6 +304,19 @@ fn preflight(s: &SwarmScenario, i: usize, u: &Unit, t_s: u64, seed: u64) -> bool
         && !motor_out
 }
 
+/// One bit per cell.
+fn pack(view: &[bool]) -> Vec<u8> {
+    view.chunks(8)
+        .map(|c| c.iter().rev().fold(0, |b, &v| b << 1 | u8::from(v)))
+        .collect()
+}
+
+fn merge(view: &mut [bool], packed: &[u8]) {
+    for (c, v) in view.iter_mut().enumerate() {
+        *v |= packed[c / 8] >> (c % 8) & 1 == 1;
+    }
+}
+
 /// A fault schedule seen from a sortie that starts at `t_s`.
 fn shifted(events: &[FaultEvent], t_s: f64) -> Vec<FaultEvent> {
     events
@@ -331,6 +346,8 @@ struct Sim {
     close: Vec<bool>,
     covered: Vec<bool>,
     claimed: Vec<bool>,
+    /// Per drone: the claims it made itself or heard over a link.
+    views: Vec<Vec<bool>>,
     /// Cells without a drone, with the round they were orphaned in.
     orphans: Vec<(usize, u64)>,
     ledger: Vec<LedgerEvent>,
@@ -438,6 +455,7 @@ impl Sim {
             pairs,
             covered: vec![false; s.cells.len()],
             claimed: vec![false; s.cells.len()],
+            views: vec![vec![false; s.cells.len()]; n],
             orphans: Vec::new(),
             ledger,
             p_t: Vec::new(),
@@ -478,6 +496,7 @@ impl Sim {
             close,
             covered,
             claimed,
+            views,
             orphans,
             ledger,
             p_t,
@@ -565,13 +584,13 @@ impl Sim {
             if let Some(v) = &mut verdicts[i] {
                 *v = accepted;
             }
-            // a diverted drone may pass any cell of the objective
-            if accepted {
-                for (c, &at) in s.cells.iter().enumerate() {
-                    let (truth, belief) = f.env.passed(at, u.layer_m);
-                    covered[c] |= truth;
-                    claimed[c] |= belief;
-                }
+            // Every cell passed counts, the drone's own or not, diverted or
+            // not: the true position scores it, the estimate claims it.
+            for (c, &at) in s.cells.iter().enumerate() {
+                let (truth, belief) = f.env.passed(at, u.layer_m);
+                covered[c] |= truth;
+                claimed[c] |= belief;
+                views[i][c] |= belief;
             }
             traces[i] = f
                 .env
@@ -579,12 +598,6 @@ impl Sim {
                 .iter()
                 .map(|&(p, air)| (sw.place(i, p), air))
                 .collect();
-            for (&c, &r) in f.cells.iter().zip(f.env.reached()) {
-                covered[c] |= r;
-            }
-            for (&c, &b) in f.cells.iter().zip(f.env.believed()) {
-                claimed[c] |= b;
-            }
         }
         let ticks = traces.iter().map(Vec::len).max().unwrap_or(0);
         for k in 0..ticks {
@@ -626,7 +639,7 @@ impl Sim {
                 )
             }));
             u.energy_wh *= r.battery_pct_left / 100.0;
-            let left: Vec<usize> = f.cells.iter().copied().filter(|&c| !claimed[c]).collect();
+            let left: Vec<usize> = f.cells.iter().copied().filter(|&c| !views[i][c]).collect();
             if !left.is_empty() || r.end != "landed_home" {
                 u.down = true;
                 for cell in left.into_iter().chain(std::mem::take(&mut u.queue)) {
@@ -641,10 +654,7 @@ impl Sim {
         }
         p_t.push(covered.iter().filter(|&&c| c).count() as f64 / covered.len() as f64);
 
-        // a cell a diverted drone claimed needs no new drone
-        orphans.retain(|&(c, _)| !claimed[c]);
-
-        // peer links: one beacon per pair per round
+        // peer links: one beacon per pair per round, carrying both ends' claims
         for (&(i, j), ch) in pairs.iter().zip(channels) {
             let cut = [i, j].iter().any(|&k| {
                 units[k]
@@ -653,10 +663,19 @@ impl Sim {
                     .any(|e| e.kind == FaultKind::D2dLoss && e.active(t as f64))
             });
             let out = cut || distance(positions[i], positions[j]) > s.comms.range_m;
-            let heard = !ch.receive(t as f64).is_empty() && !out;
+            let beacons = ch.receive(t as f64);
+            let heard = !beacons.is_empty() && !out;
             links[i][j] = heard;
             links[j][i] = heard;
-            ch.send(t as f64, &[1], out, rng);
+            if heard {
+                for beacon in &beacons {
+                    let (of_i, of_j) = beacon.split_at(beacon.len() / 2);
+                    merge(&mut views[i], of_j);
+                    merge(&mut views[j], of_i);
+                }
+            }
+            let beacon = [pack(&views[i]), pack(&views[j])].concat();
+            ch.send(t as f64, &beacon, out, rng);
         }
 
         let mut won = Vec::new();
@@ -686,6 +705,9 @@ impl Sim {
                     queued_m: sw.tour_wh(i, &u.queue) * 3600.0 / s.cruise_power_w * s.speed_mps,
                 })
                 .collect();
+            // cells the bidding group knows to be claimed need no new drone
+            let group = auction::majority(&bidders, links);
+            orphans.retain(|&(c, _)| !group.iter().any(|b| views[b.drone][c]));
             let open: Vec<usize> = orphans.iter().map(|o| o.0).collect();
             won = auction(&open, &s.cells, &bidders, links, |i, new| {
                 let mut cells = [spare[i].queue.as_slice(), new].concat();

@@ -192,3 +192,12 @@ fn a_non_finite_output_is_an_error_not_a_panic() {
     let e = arm.run(&mut episode(1)).unwrap_err();
     assert!(e.contains("non-finite"), "{e}");
 }
+
+#[test]
+fn a_learned_label_is_refused_while_the_auction_is_on() {
+    let v = policy(OBS_LEN, &[0.0; ACTION_LEN], &[]);
+    let arm = load("auction_on", &v, &[]).unwrap();
+    let mut e = Episode::new(scenario(), motor_out(), 1, "l0", true).unwrap();
+    let why = arm.run(&mut e).unwrap_err();
+    assert!(why.contains("recovery"), "{why}");
+}

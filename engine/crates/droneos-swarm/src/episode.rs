@@ -127,19 +127,20 @@ impl Episode {
         let sim = &self.sim;
         let s = &sim.s;
         let enu = Enu::new(s.drones[0].home);
-        let claimed = sim.claimed.iter().filter(|&&c| c).count();
-        // cells without a drone that nothing has claimed
-        let open: Vec<[f64; 2]> = sim
-            .orphans
-            .iter()
-            .filter(|o| !sim.claimed[o.0])
-            .map(|o| enu.to_xy(s.cells[o.0]))
-            .collect();
         let frac = |n: usize| n as f64 / s.cells.len() as f64;
         sim.units
             .iter()
             .zip(&s.drones)
-            .map(|(u, d)| {
+            .zip(&sim.views)
+            .map(|((u, d), view)| {
+                let claimed = view.iter().filter(|&&c| c).count();
+                // cells without a drone that this one knows no claim for
+                let open: Vec<[f64; 2]> = sim
+                    .orphans
+                    .iter()
+                    .filter(|o| !view[o.0])
+                    .map(|o| enu.to_xy(s.cells[o.0]))
+                    .collect();
                 let t = u.flying.as_ref().map(|f| f.env.telemetry());
                 let position: LatLon = t.map_or(d.home, |t| t.position);
                 let at = enu.to_xy(position);
@@ -180,6 +181,9 @@ impl Episode {
             return Err("the episode is not done".into());
         }
         let sim = &self.sim;
+        if arm.is_some() && sim.options.recovery {
+            return Err("a policy label needs recovery \"none\": the auction ran here".into());
+        }
         let plain = sim.options.recovery && !self.driven;
         let arm = arm.unwrap_or(if plain { "baseline" } else { "external" });
         let rec = sim.outcome();
