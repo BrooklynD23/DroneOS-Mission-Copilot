@@ -84,6 +84,7 @@ Run: ask Claude Code "run the loop-build workflow", or `Workflow({name:'loop-bui
 |---|---|
 | Scope, demo script, metrics, risks, hours | [PLAN-00](docs/PLAN-00-overview.md) |
 | Components, contracts, tree, stack, provider, security | [PLAN-01](docs/PLAN-01-architecture.md) |
+| Picking up in a new session | [AGENT-HANDOFF](docs/AGENT-HANDOFF.md) |
 | Wave map | [PLAN-02](docs/PLAN-02-waves.md), [STATUS](docs/STATUS.md) |
 | Task details | `docs/WAVE-00…18-*.md` |
 | Human-only setup | `docs/HUMAN-01…09-*.md` |
