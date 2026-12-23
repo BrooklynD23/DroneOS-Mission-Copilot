@@ -54,6 +54,25 @@ export const Building = z
   .strict();
 export type Building = z.infer<typeof Building>;
 
+const vertex = z.number().min(-5000).max(5000);
+const corner = z.number().int().min(0);
+
+/**
+ * A structure for `viewpoint_3d`. Vertices are `[east, north, up]` metres from
+ * the mission's home (the site pack's `home`), up from the ground there.
+ * Triangles are counterclockwise seen from outside.
+ */
+export const Mesh = z
+  .object({
+    vertices: z.array(z.tuple([vertex, vertex, vertex])).max(150_000),
+    triangles: z
+      .array(z.tuple([corner, corner, corner]))
+      .min(1)
+      .max(50_000),
+  })
+  .strict();
+export type Mesh = z.infer<typeof Mesh>;
+
 export const CompileInput = z
   .object({
     spec: MissionSpec,
@@ -67,6 +86,7 @@ export const CompileInput = z
     buildings: z.array(Building).max(20_000).optional(),
     surface: Terrain.optional(),
     min_clearance_m: z.number().min(0.1).max(100).optional(),
+    mesh: Mesh.optional(),
   })
   .strict();
 export type CompileInput = z.input<typeof CompileInput>;

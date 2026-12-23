@@ -11,6 +11,21 @@ Needed for: full Tier A sweeps, E4 learned-arm training (in the separate swarm t
 5. Docker with NVIDIA Container Toolkit (WSL2 users: follow HUMAN-04 first). For ODM: `docker run --rm opendronemap/odm --help` works.
 6. The workstation's nights are shared with NeuroGenesis: book long runs through the owner, using their night types (INTERFACE-01 §6).
 
+## ODM meshing (WAVE-13, optional)
+
+Local only; CI uses synthetic meshes. The Docker run is UNVERIFIED: nobody has run it from this repo yet.
+
+1. Check Docker: `docker run --rm opendronemap/odm --help`.
+2. Take a recorded SITL replay with JPEG frames ([HUMAN-05](HUMAN-05-record-sitl-replays.md)) and its site pack. Synthetic replays have SVG frames and are refused.
+3. Run ODM (`--dry-run` only prepares `<dir>/project` and prints the command; use a fresh `<dir>`):
+   `uv run --project sim python -m droneos_sim.world.odm --replay public/replays/<id> --site public/sites/<id> --out <dir>`
+4. Convert the mesh to engine JSON (at most 50k faces; PLY or OBJ only, no GLB):
+   `uv run --project sim python -m droneos_sim.world.mesh <dir>/project/odm_texturing/odm_textured_model_geo.obj --coords <dir>/project/odm_georeferencing/coords.txt --site public/sites/<id> --out mesh.json`
+   If your ODM version writes no `coords.txt`, pass `--utm-epsg <code> --utm-offset <east> <north>`.
+5. Heights must be AMSL in the site DEM's datum. If the camera GPS used another datum, correct with `--z-offset <metres>` and check the ground of the mesh sits near the terrain.
+
+Mesh JSON: `{"vertices": [[e,n,u],...], "triangles": [[i,j,k],...]}`, metres from the site pack's `home`; `u = 0` is the terrain elevation at home.
+
 ## Verification
 
 ```bash

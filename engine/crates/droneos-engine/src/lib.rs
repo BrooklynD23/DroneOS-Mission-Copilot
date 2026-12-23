@@ -11,6 +11,7 @@ pub mod envelope;
 pub mod export;
 pub mod geo;
 pub mod geo_utm;
+pub mod mesh;
 pub mod mission_v2;
 pub mod modifiers;
 pub mod obstacles;

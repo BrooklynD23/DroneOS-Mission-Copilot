@@ -5,6 +5,7 @@
 
 use crate::camera::Camera;
 use crate::geo::LatLon;
+use crate::mesh::Mesh;
 use crate::mission_v2::{CompiledMission, Gimbal};
 use crate::obstacles::Building;
 use crate::terrain::Terrain;
@@ -95,6 +96,7 @@ macro_rules! mission_spec {
 }
 
 pub mod decompose;
+pub mod line_follow_s2;
 
 mission_spec! {
     AreaSurvey(area_survey::AreaSurvey) = "area_survey",
@@ -203,9 +205,47 @@ pub struct CompileInput {
     /// Site pack `surface.json`: top surface including canopy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub surface: Option<Terrain>,
-    /// Clearance to buildings and surface. Default: 5 m.
+    /// Clearance to buildings, surface and mesh. Default: 5 m.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_clearance_m: Option<f64>,
+    /// The structure `viewpoint_3d` photographs; see `mesh` for the frame.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mesh: Option<Mesh>,
+}
+
+impl MissionSpec {
+    /// `compile` with the site data some patterns use: buildings (structure and
+    /// facade scans, line follow) and the mesh. The buildings must be checked.
+    pub(crate) fn compile_in(&self, i: &CompileInput) -> Result<CompiledMission, String> {
+        in_range("max_waypoints", i.max_waypoints, 1, MAX_WAYPOINTS)?;
+        let (home, terrain, max) = (i.home, &i.terrain, i.max_waypoints);
+        match self {
+            Self::StructureScan(s) => s.compile_with(home, terrain, max, &i.buildings),
+            Self::FacadeScan(s) => s.compile_with(home, terrain, max, &i.buildings),
+            Self::LineFollow(s) => {
+                let mut route = s.compile(home, terrain, max)?;
+                let clearance = i.min_clearance_m.unwrap_or(DEFAULT_MIN_CLEARANCE_M);
+                line_follow_s2::raise(&mut route, i, clearance)?;
+                Ok(route)
+            }
+            Self::Viewpoint3d(s) => s.compile_with(i),
+            _ => self.compile(home, terrain, max),
+        }
+    }
+
+    /// The structure the operator drew, as an obstacle: a scan must warn about
+    /// a leg through it even without site data.
+    pub(crate) fn drawn_structure(
+        &self,
+        terrain: &Terrain,
+        buildings: &[Building],
+    ) -> Option<Building> {
+        match self {
+            Self::StructureScan(s) => s.structure(terrain, buildings).ok(),
+            Self::FacadeScan(s) => Some(s.structure(terrain)),
+            _ => None,
+        }
+    }
 }
 
 /// The site constraints the pipeline needs; names follow `validate::Constraints`

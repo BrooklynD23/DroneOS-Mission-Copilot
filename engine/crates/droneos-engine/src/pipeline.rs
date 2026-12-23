@@ -5,10 +5,10 @@
 use crate::geo::LatLon;
 use crate::mission_v2::{CompiledMission, Flight, to_validator_mission};
 use crate::modifiers::split::{Split, SplitContext, split_by_battery};
-use crate::patterns::{CompileInput, DEFAULT_MIN_CLEARANCE_M, Limits, MAX_BUILDINGS, in_range};
+use crate::patterns::{CompileInput, DEFAULT_MIN_CLEARANCE_M, Limits};
 use crate::transit::{TransitContext, add_transit};
 use crate::validate::{AglLimits, Constraints, Site, validate};
-use crate::validate_ext::{check_site, legs};
+use crate::validate_ext::legs;
 use std::collections::BTreeMap;
 
 const DEFAULT_MAX_AGL_M: f64 = 120.0;
@@ -17,11 +17,8 @@ pub(crate) fn finish(
     input: &CompileInput,
     route: CompiledMission,
 ) -> Result<CompiledMission, String> {
-    input.terrain.check()?;
+    // `api::compile` has checked the terrain and the site data
     let clearance = input.min_clearance_m.unwrap_or(DEFAULT_MIN_CLEARANCE_M);
-    in_range("min_clearance_m", clearance, 0.1, 100.0)?;
-    in_range("buildings length", input.buildings.len(), 0, MAX_BUILDINGS)?;
-    check_site(&input.buildings, input.surface.as_ref(), clearance)?;
     let limits = input.limits.unwrap_or_default();
     limits.check()?;
     let ctx = transit_context(input, limits, &route);
@@ -78,6 +75,8 @@ fn violations(
     // code -> (how often, the first one)
     let mut found = BTreeMap::new();
     let flights = route.flight_slices();
+    let drawn = input.spec.drawn_structure(&input.terrain, &input.buildings);
+    let buildings: Vec<_> = input.buildings.iter().cloned().chain(drawn).collect();
     for (i, flight) in flights.iter().enumerate() {
         let mission = to_validator_mission(flight, speed_mps);
         let mut add = |code: &'static str, detail: String| {
@@ -90,7 +89,15 @@ fn violations(
         for v in validate(&mission, &site, Some((ctx.terrain, ctx.agl))).violations {
             add(v.code.name(), v.detail);
         }
-        if input.buildings.is_empty() && input.surface.is_none() {
+        #[cfg(feature = "mesh")]
+        if let (crate::patterns::MissionSpec::Viewpoint3d(_), Some(mesh)) =
+            (&input.spec, &input.mesh)
+        {
+            for detail in mesh.breaches(&mission, ctx.home, clearance) {
+                add("mesh_clearance", detail);
+            }
+        }
+        if buildings.is_empty() && input.surface.is_none() {
             continue;
         }
         // ponytail: the building index is rebuilt per flight
@@ -98,7 +105,7 @@ fn violations(
             &mission,
             ctx.home,
             ctx.terrain,
-            &input.buildings,
+            &buildings,
             input.surface.as_ref(),
             clearance,
         ) {

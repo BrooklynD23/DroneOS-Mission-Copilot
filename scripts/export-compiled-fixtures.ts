@@ -6,13 +6,13 @@ import { compile } from "@/lib/engine/server";
 
 const SPECS = "engine/fixtures/specs";
 const OUT = "engine/fixtures/compiled";
-// WAVE-13 patterns: no compiler yet.
-const UNIMPLEMENTED = [
-  "facade_scan",
-  "structure_scan",
-  "viewpoint_3d",
-  "waypoints",
-];
+// The LLM's own route: nothing to compile.
+const UNIMPLEMENTED = ["waypoints"];
+// viewpoint_3d photographs a mesh: the synthetic box 100 m south of home,
+// clear of the fixture hill.
+const mesh = JSON.parse(
+  readFileSync("engine/fixtures/meshes/box.json", "utf8"),
+);
 
 const HOME = { lat: 47.397742, lon: 8.545594 };
 const M_PER_DEG = (6_371_008.8 * Math.PI) / 180;
@@ -51,6 +51,9 @@ for (const file of readdirSync(SPECS).sort()) {
   const spec = JSON.parse(readFileSync(`${SPECS}/${file}`, "utf8"));
   for (const [name, site] of Object.entries(sites)) {
     const suffix = name === "flat" ? "" : `.${name}`;
-    save(`${OUT}/${pattern}${suffix}.json`, compile({ ...site, spec }));
+    save(
+      `${OUT}/${pattern}${suffix}.json`,
+      compile({ ...site, spec, ...(pattern === "viewpoint_3d" && { mesh }) }),
+    );
   }
 }

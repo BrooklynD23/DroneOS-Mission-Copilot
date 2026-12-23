@@ -266,7 +266,7 @@ fn common_fields_are_range_checked() {
 #[test]
 fn unimplemented_patterns_say_so() {
     // The WAVE-09 patterns are left out: their own test files cover them.
-    const LATER: [&str; 4] = ["structure_scan", "facade_scan", "viewpoint_3d", "waypoints"];
+    const LATER: [&str; 1] = ["waypoints"];
     let mut n = 0;
     for (name, extra, _) in examples() {
         if !LATER.contains(&name) {
@@ -279,7 +279,7 @@ fn unimplemented_patterns_say_so() {
         assert_eq!(e, format!("pattern {name} not implemented yet"));
         n += 1;
     }
-    assert_eq!(n, 4);
+    assert_eq!(n, 1);
 }
 
 #[test]

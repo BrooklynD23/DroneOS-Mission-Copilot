@@ -75,6 +75,7 @@ pub fn input(spec: MissionSpec, terrain: Terrain) -> CompileInput {
         buildings: vec![],
         surface: None,
         min_clearance_m: None,
+        mesh: None,
     }
 }
 

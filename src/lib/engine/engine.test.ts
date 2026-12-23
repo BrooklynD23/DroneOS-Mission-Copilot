@@ -17,19 +17,17 @@ const specs = readdirSync("engine/fixtures/specs").map((file) => ({
   name: file.replace(".json", ""),
   raw: json(`engine/fixtures/specs/${file}`),
 }));
-const UNIMPLEMENTED = [
-  "facade_scan",
-  "structure_scan",
-  "viewpoint_3d",
-  "waypoints",
-];
+const UNIMPLEMENTED = ["waypoints"];
 const implemented = specs.filter((s) => !UNIMPLEMENTED.includes(s.name));
 const site = (name: string) =>
   json(`engine/fixtures/compiled/sites/${name}.json`);
-const input = (raw: unknown, on = "flat"): CompileInput => ({
-  ...site(on),
-  spec: raw as CompileInput["spec"],
-});
+const input = (raw: unknown, on = "flat"): CompileInput => {
+  const spec = raw as CompileInput["spec"];
+  const mesh = spec.pattern === "viewpoint_3d" && {
+    mesh: json("engine/fixtures/meshes/box.json"),
+  };
+  return { ...site(on), spec, ...mesh };
+};
 
 describe("Rust <-> zod drift", () => {
   it("covers every pattern", () => {

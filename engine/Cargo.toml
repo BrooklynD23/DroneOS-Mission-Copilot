@@ -22,6 +22,8 @@ geo = { version = "=0.34.0", default-features = false }
 i_overlay = "=9.3.0"
 rstar = "=0.14.0"
 geographiclib-rs = "=0.2.7"
+# Ray casts and segment distances for viewpoint_3d (WAVE-13), behind feature `mesh`.
+parry3d = { version = "=0.31.1", default-features = false, features = ["required-features", "std", "alloc"] }
 
 [profile.release]
 opt-level = 3

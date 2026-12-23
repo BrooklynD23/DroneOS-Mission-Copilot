@@ -9,13 +9,11 @@ import { planUserMessage } from "../prompts";
 
 export type Arm = "spec" | "raw";
 
-/** Patterns the LLM is not offered: no compiler yet, or covered by `raw`. */
-export const NOT_OFFERED = [
-  "facade_scan",
-  "structure_scan",
-  "viewpoint_3d",
-  "waypoints",
-];
+/**
+ * Patterns the LLM is not offered: `viewpoint_3d` needs a mesh and the app loads
+ * none yet; `waypoints` is covered by `raw`.
+ */
+export const NOT_OFFERED = ["viewpoint_3d", "waypoints"];
 
 type Json = Record<string, unknown>;
 type Variant = { properties: Record<string, Json>; required: string[] };

@@ -136,6 +136,16 @@ fn distance(p: &Prism, a: Xyz, b: Xyz) -> f64 {
     if best < 1e-9 { 0.0 } else { best }
 }
 
+/// Horizontal distance from `p` to the solid footprint `ring` (0 inside).
+pub(crate) fn footprint_distance(p: [f64; 2], ring: &[[f64; 2]]) -> f64 {
+    if inside(p, ring) {
+        return 0.0;
+    }
+    (0..ring.len())
+        .map(|i| to_edge(p, ring[i], ring[(i + 1) % ring.len()]))
+        .fold(f64::MAX, f64::min)
+}
+
 /// Non-zero winding, so an outline that laps or crosses itself stays solid
 /// (even-odd would read a ring traced twice as empty).
 fn inside(p: [f64; 2], ring: &[[f64; 2]]) -> bool {

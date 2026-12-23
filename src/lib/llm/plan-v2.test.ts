@@ -86,7 +86,14 @@ describe("prompts", () => {
   });
 
   it("lists the offered catalogue with ranges, only in the spec arm", () => {
-    for (const p of ["area_survey", "orbit", "patrol_loop", "spray_swath"]) {
+    for (const p of [
+      "area_survey",
+      "orbit",
+      "patrol_loop",
+      "spray_swath",
+      "structure_scan",
+      "facade_scan",
+    ]) {
       expect(SPEC_SYSTEM_PROMPT).toContain(`- ${p}: `);
       expect(RAW_SYSTEM_PROMPT).not.toContain(p);
     }

@@ -5,11 +5,11 @@
 //! Upgrade path for meshes and swarm batches: typed arrays / zero-copy buffers.
 
 use crate::mission_v2::CompiledMission;
-use crate::patterns::{CompileInput, point};
+use crate::patterns::{CompileInput, DEFAULT_MIN_CLEARANCE_M, MAX_BUILDINGS, in_range, point};
 use crate::pipeline;
 use crate::terrain::Terrain;
 use crate::validate::{AglLimits, Mission, Site, ValidationResult, validate};
-use crate::validate_ext::{ObstacleInput, check_obstacles};
+use crate::validate_ext::{ObstacleInput, check_obstacles, check_site};
 use serde::Deserialize;
 
 /// Input size cap: room for a site pack's `terrain.json` and `surface.json`
@@ -18,9 +18,13 @@ pub const MAX_INPUT_BYTES: usize = 8 * 1024 * 1024;
 
 pub fn compile(input: &CompileInput) -> Result<CompiledMission, String> {
     point("home", input.home)?;
-    let route = input
-        .spec
-        .compile(input.home, &input.terrain, input.max_waypoints)?;
+    input.terrain.check()?;
+    in_range("buildings length", input.buildings.len(), 0, MAX_BUILDINGS)?;
+    // some compilers read the buildings, so check them first
+    let clearance = input.min_clearance_m.unwrap_or(DEFAULT_MIN_CLEARANCE_M);
+    in_range("min_clearance_m", clearance, 0.1, 100.0)?;
+    check_site(&input.buildings, input.surface.as_ref(), clearance)?;
+    let route = input.spec.compile_in(input)?;
     pipeline::finish(input, route)
 }
 

@@ -17,9 +17,10 @@ from droneos_sim import geo, oracle
 
 FIXTURES = Path(__file__).parents[2] / "engine" / "fixtures"
 SPECS = {p.stem: json.loads(p.read_text()) for p in sorted((FIXTURES / "specs").glob("*.json"))}
-# WAVE-13 patterns: no compiler yet.
-UNIMPLEMENTED = {"structure_scan", "facade_scan", "viewpoint_3d", "waypoints"}
+# The LLM's own route: nothing to compile.
+UNIMPLEMENTED = {"waypoints"}
 PATTERNS = sorted(set(SPECS) - UNIMPLEMENTED)
+MESH = json.loads((FIXTURES / "meshes" / "box.json").read_text())
 SITES = {
     name: json.loads((FIXTURES / "compiled" / "sites" / f"{name}.json").read_text())
     for name in ("flat", "hill")
@@ -38,6 +39,13 @@ def _file(pattern: str, site: str) -> Path:
 
 
 def _height_m(spec: dict[str, Any]) -> float:
+    if spec["pattern"] == "structure_scan":
+        return spec["layer_step_m"]  # the lowest loop
+    if spec["pattern"] == "facade_scan":  # the lowest row: half an image above the base
+        cam = spec["camera"]
+        return spec["base_m"] + spec["standoff_m"] * cam["sensor_h_mm"] / cam["focal_mm"] / 2
+    if spec["pattern"] == "viewpoint_3d":
+        return 2.0  # the lowest viewpoint the compiler allows
     if "height_above_line_m" in spec:
         return spec["height_above_line_m"]
     altitude = spec["altitude"]
@@ -51,7 +59,7 @@ def _height_m(spec: dict[str, Any]) -> float:
 def _drawn_points(spec: dict[str, Any], home: dict) -> list[tuple[float, float]]:
     """Extent of what the operator drew, grown by the pattern's own reach (metres)."""
     drawn: list[dict[str, float]] = []
-    for key in ("area", "boundary", "field", "route", "line", "pois"):
+    for key in ("area", "boundary", "field", "route", "line", "pois", "footprint", "face"):
         drawn += spec.get(key, [])
     drawn += [spec[k] for k in ("center", "point", "datum") if k in spec]
     reach = max(
@@ -60,8 +68,13 @@ def _drawn_points(spec: dict[str, Any], home: dict) -> list[tuple[float, float]]
         abs(spec.get("offset_m", 0.0)),
         math.ceil(spec.get("legs", 0) / 2) * spec.get("track_spacing_m", 0.0),
         max((p.get("standoff_m", 0.0) for p in spec.get("pois", [])), default=0.0),
+        spec.get("standoff_m", 0.0),
     )
     points = [(0.0, 0.0)]  # home: the home legs are part of the route
+    if spec["pattern"] == "viewpoint_3d":
+        for e, n, _ in MESH["vertices"]:  # climb-overs go around the whole mesh
+            around = 2 * spec["standoff_m"]
+            points += [(e - around, n - around), (e + around, n + around)]
     for p in drawn:
         x, y = geo.to_xy(p["lat"], p["lon"], home)
         points += [(x - reach, y - reach), (x + reach, y + reach)]
@@ -125,7 +138,7 @@ def _violations(spec: dict, site: dict, compiled: dict) -> list[dict[str, Any]]:
 
 
 def test_every_implemented_pattern_is_exported() -> None:
-    assert len(PATTERNS) == 15
+    assert len(PATTERNS) == 18
     exported = {p.name for p in (FIXTURES / "compiled").glob("*.json")}
     assert exported == {_file(p, s).name for p, s in CASES}
 
