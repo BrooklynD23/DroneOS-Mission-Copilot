@@ -9,7 +9,7 @@ Design: [PLAN-12 §2, §7–8](PLAN-12-autonomy-sim-swarm.md), [INTERFACE-01](IN
 - Files: `engine/crates/droneos-harness/**`, `engine/crates/droneos-engine-py/src/lib.rs`, `sim/tests/test_sim_env.py`
 - Do: `droneos-harness` wires sim ↔ onboard (sim `Measurements` → onboard `SensorFrame`, onboard `Command` → sim `Inputs`, comms model between ground and drone). Arms: `onboard` and `px4_default` (mimics `NAV_DLL_ACT`=RTH after `COM_DL_LOSS_T`, position loss → descend; E2 baseline). CLI `droneos-harness sweep --scenario <json> --schedules <json> --seeds 0..N --arm <arm> --out runs.jsonl` with `rayon 1.12.0` (pinned in this crate); `--ci` preset = 2,000 runs over every fault group. PyO3: `SimEnv(scenario, seed)` with `reset/step/record` (INTERFACE-01 §3, single drone).
 - Tests: deterministic output for fixed seeds; **0 envelope breaches** on the CI preset (hard); `onboard` completes ≥ `px4_default` coverage on the link-loss schedule (smoke, not the experiment); Python env round-trip.
-- Acceptance: `(cd engine && cargo test -p droneos-harness && cargo run --release -p droneos-harness -- sweep --ci)`, `uv run --project sim pytest -q sim/tests/test_sim_env.py`
+- Acceptance: `(cd engine && cargo test -p droneos-harness && cargo run --release -p droneos-harness -- sweep --ci)`, `uv run --project sim pytest -q sim/tests/test_sim_env.py --no-cov`
 
 ### T15.2 — Swarm environment, `partition` modifier, CBBA-lite baseline
 - Files: `engine/crates/droneos-swarm/**`

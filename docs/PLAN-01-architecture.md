@@ -198,6 +198,9 @@ Versions checked 2026-10-14 on the npm registry / PyPI; links from RESEARCH-01/0
 | uv | 0.13.1 | [docs](https://docs.astral.sh/uv/) | Env + lock |
 | shapely | 2.2.0 | [PyPI](https://pypi.org/project/shapely/) | Oracle geometry, independent of turf |
 | numpy | 2.5.4 | [PyPI](https://pypi.org/project/numpy/) | DEM sampler of the oracle, independent of the Rust engine (WAVE-08) |
+| rasterio | 1.5.2 | [PyPI](https://pypi.org/project/rasterio/) | Offline world pipeline: GeoTIFF crop, resample, void fill (RESEARCH-04 §H) |
+| pyproj | 3.8.0 | [PyPI](https://pypi.org/project/pyproj/) | Offline world pipeline: projections (RESEARCH-04 §H) |
+| laspy / lazrs | 2.7.0 / 0.9.0 | [PyPI](https://pypi.org/project/laspy/) | Offline lidar LAZ reading for the canopy surface (WAVE-10 T10.5) |
 | jsonschema | 4.26.0 | [docs](https://python-jsonschema.readthedocs.io/) | Validate against exported schemas |
 | mavsdk-grpc | 4.0.5 | [PyPI](https://pypi.org/project/mavsdk-grpc/) | API used by the repo examples (`import mavsdk_grpc`); `mavsdk` 4.x is a new native API ([migration](https://mavsdk.mavlink.io/main/en/python/migration.html)) |
 | pytest / pytest-cov / ruff | 9.1.1 / 7.1.0 / 0.17.0 | [pytest](https://docs.pytest.org/), [ruff](https://docs.astral.sh/ruff/) | Tests, coverage, lint+format |

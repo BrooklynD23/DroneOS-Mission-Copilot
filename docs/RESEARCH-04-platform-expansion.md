@@ -99,6 +99,18 @@ Google Photorealistic 3D Tiles ([policies](https://developers.google.com/maps/do
 | NPS open data | Boundaries CC0 on data.gov; trails/roads as US government works (per-dataset UNVERIFIED); cultural-resource data needs permission | [NPS open data](https://public-nps.opendata.arcgis.com/), [boundaries](https://catalog.data.gov/dataset/administrative-boundaries-of-national-park-system-units-national-geospatial-data-asset-ngd-48118), [map services](https://mapservices.nps.gov/arcgis/rest/services/NationalDatasets) |
 | Pick | **Yosemite, Tenaya Canyon mouth / Mirror Lake / base of Half Dome**, box SW 37.733 N, 119.575 W; NE 37.751 N, 119.552 W (inside the 11SKB lidar tiles the API returned). Zion has better lidar (QL1) but little canopy; the Smokies have canopy but no walls | research agent, 2026-12-14 |
 
+## H. World pipeline Python pins (WAVE-10 T10.1)
+
+Versions, licences and release dates from the PyPI JSON API, checked 2026-12-23. All four resolve and install on Linux x86_64, Python 3.12 (`uv sync --project sim`); `laspy` and `lazrs` are installed but unused until T10.5, `pyproj` is not imported by T10.1.
+
+| Package | Pin | Released | Licence (PyPI) | Use | Link |
+|---|---|---|---|---|---|
+| numpy | 2.5.4 | (already pinned in WAVE-08) | — | Grids | [PyPI](https://pypi.org/project/numpy/) |
+| rasterio | 1.5.2 | 2026-09-30 | BSD-3-Clause | GeoTIFF read, warp, void fill (bundles GDAL) | [PyPI](https://pypi.org/project/rasterio/) |
+| pyproj | 3.8.0 | 2026-09-05 | MIT | Projections | [PyPI](https://pypi.org/project/pyproj/) |
+| laspy | 2.7.0 | 2026-01-14 | BSD-2-Clause | LAS/LAZ reading | [PyPI](https://pypi.org/project/laspy/) |
+| lazrs | 0.9.0 | 2026-11-16 | MIT | LAZ decompression backend for laspy | [PyPI](https://pypi.org/project/lazrs/) |
+
 ## Open items
 
 1. Read the Copernicus licence text; check the July 2026 change against AWS access.

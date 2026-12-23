@@ -21,7 +21,7 @@ Design: [PLAN-11 §4](PLAN-11-engine-and-contracts.md) S2/S3, catalogue rows `st
 - Files: `sim/droneos_sim/world/mesh.py`, `sim/droneos_sim/world/odm.py`, `sim/tests/test_mesh.py`, `docs/HUMAN-07-workstation-rust-gpu.md` (ODM section)
 - Do: `mesh.py` converts PLY/OBJ/GLB (via `trimesh` — add with exact pin and PLAN-01 row, or a minimal PLY/OBJ reader without deps; choose and record) to the engine mesh JSON in ENU of a site pack, decimated to ≤ 50k faces; `odm.py` documents and wraps a local OpenDroneMap Docker run on replay frames (not in CI).
 - Tests: tiny OBJ cube → expected JSON; decimation cap; ENU offset correct.
-- Acceptance: `uv run --project sim pytest -q sim/tests/test_mesh.py`
+- Acceptance: `uv run --project sim pytest -q sim/tests/test_mesh.py --no-cov`
 
 ### T13.4 — Coverage view
 - Files: `src/lib/view3d/coverage.ts`, `src/lib/view3d/coverage.test.ts`, `src/components/CoverageLegend.tsx`
