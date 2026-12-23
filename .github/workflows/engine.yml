@@ -28,10 +28,10 @@ jobs:
         run: cargo fmt --check
         working-directory: engine
       - name: Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: cargo clippy --workspace --all-targets -- -D warnings
         working-directory: engine
       - name: Test
-        run: cargo test --locked
+        run: cargo test --workspace --release --locked
         working-directory: engine
       - name: WASM drift check
         run: bash scripts/build-engine.sh && git diff --exit-code src/lib/engine/pkg

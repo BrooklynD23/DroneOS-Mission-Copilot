@@ -29,6 +29,8 @@ pub struct Output {
     pub health: Health,
     pub position: LatLon,
     pub sigma_m: f64,
+    /// Estimated velocity, east, north, up.
+    pub velocity_mps: [f64; 3],
 }
 
 /// Drop non-finite readings and unusable fixes, so none can poison the filter.
@@ -351,6 +353,10 @@ impl Onboard {
             health: self.health,
             position: pos,
             sigma_m: sigma,
+            velocity_mps: self
+                .ekf
+                .as_ref()
+                .map_or([0.0; 3], |e| [e.x[3], e.x[4], e.x[5]]),
         }
     }
 }

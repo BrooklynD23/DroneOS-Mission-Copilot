@@ -24,7 +24,7 @@ use droneos_engine::geo::{Enu, LatLon, haversine_m, point_in_ring, ring_xy};
 use droneos_engine::mission_v2::{Action, EngineWaypoint};
 use droneos_engine::terrain::Terrain;
 use droneos_onboard::executive::Rung;
-use droneos_onboard::guard::{Guard, GuardInput};
+use droneos_onboard::guard::{Guard, GuardInput, Motion};
 use droneos_onboard::replanner::{Request, Segment, check_route};
 use droneos_onboard::runtime::{Onboard, Output};
 use droneos_onboard::{Airframe, Command, GnssFix, SensorFrame};
@@ -154,6 +154,8 @@ pub struct Env {
     enu: Enu,
     last_vio: Option<[f64; 3]>,
     reached: Vec<bool>,
+    /// The same test on what the drone itself knows.
+    believed: Vec<bool>,
     breaching: [bool; 5],
     breaches: Vec<BreachDetail>,
     last: Option<Output>,
@@ -252,6 +254,7 @@ impl Env {
             autopilot: Autopilot::new(scn),
             enu: Enu::new(scn.home),
             reached: vec![false; scn.route.len()],
+            believed: vec![false; scn.route.len()],
             scn: scn.clone(),
             schedule: schedule.clone(),
             seed,
@@ -275,6 +278,13 @@ impl Env {
     /// Which route waypoints the true position has passed.
     pub fn reached(&self) -> &[bool] {
         &self.reached
+    }
+
+    /// Which route waypoints the drone believes it passed: estimated position
+    /// and altimeter. All `false` for the `px4_default` arm, which keeps no
+    /// estimate here.
+    pub fn believed(&self) -> &[bool] {
+        &self.believed
     }
 
     /// True positions (ENU metres about `home`, up above home ground) during the
@@ -386,6 +396,28 @@ impl Env {
             max_flight_s: None,
         };
         check_route(&request, &[wp]).ok()?;
+        let motion = Motion {
+            pos: out.position,
+            vel_mps: out.velocity_mps,
+            sigma_m: out.sigma_m,
+            speed_mps: self.scn.speed_mps,
+        };
+        // where the drone may be sent once the proposal is dropped
+        let mut resume: Vec<LatLon> = self
+            .scn
+            .route
+            .iter()
+            .map(|w| LatLon::new(w.lat, w.lon))
+            .collect();
+        if let Command::Setpoint { to, .. } = out.command {
+            resume.push(to);
+        }
+        if !self
+            .proposal_guard
+            .proposal_clear(&motion, to, agl_m, terrain, &resume)
+        {
+            return None;
+        }
         let proposed = Command::Setpoint { to, agl_m };
         let checked = self.proposal_guard.check(
             &GuardInput {
@@ -416,6 +448,12 @@ impl Env {
                     *accepted = true;
                 }
                 let v = self.autopilot.follow(command, out.position, &m);
+                let at = self.enu.to_xy(out.position);
+                for (w, believed) in self.scn.route.iter().zip(&mut self.believed) {
+                    let to = self.enu.to_xy(LatLon::new(w.lat, w.lon));
+                    *believed |= (at[0] - to[0]).hypot(at[1] - to[1]) <= REACH_M
+                        && (self.agl_read - w.alt_agl_m).abs() <= REACH_M;
+                }
                 self.max_rung = self.max_rung.max(out.rung);
                 self.last = Some(out);
                 v

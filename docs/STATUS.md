@@ -17,7 +17,7 @@
 | WAVE-12 viewer | passed | gate ok 2026-12-23; review blocker checked by rerun; e2e 21/21 by the fix agent; T12.3 deferred (no key); Chromium only, no real GPU |
 | WAVE-13 structure-3d | passed | gate ok 2026-12-23; review blocker checked by tests that fail without the fix; coverage view not wired (app loads no mesh) |
 | WAVE-14 sim-onboard | passed | gate ok 2026-12-23; 3 review blockers fixed with tests; Tier A sim only, not run closed-loop with onboard |
-| WAVE-15 harness-swarm | planned | — |
+| WAVE-15 harness-swarm | passed | — |
 | WAVE-16 swarm-research-api | planned | — |
 | WAVE-17 tier-b-sitl | planned | needs HUMAN-04 |
 | WAVE-18 research-ui | planned | — |
@@ -40,6 +40,7 @@
 ## Log
 
 - 2026-12-23: WAVE-14 done; see HANDOFF-14-wave.md.
+- 2026-12-23: WAVE-15 passed after one review failure (proposal breaches); see HANDOFF-15-wave.md, including its known limits.
 
 - 2026-12-23: WAVE-13 done; see HANDOFF-13-wave.md.
 

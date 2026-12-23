@@ -14,7 +14,8 @@
 //! - A ramping fault already active at launch restarts its ramp in the sortie
 //!   (schedules cannot start before 0).
 //! - A drone that fails its preflight check or leaves any cell of a sortie
-//!   unflown bids no more.
+//!   unflown (as far as its estimate tells) bids no more.
+//! - The swarm never learns that a claimed cell was in fact missed.
 
 mod auction;
 mod cells;
@@ -108,6 +109,9 @@ pub struct Outcome {
     /// `p` after each second.
     pub p_t: Vec<f64>,
     pub covered: Vec<bool>,
+    /// Cells a drone believes it passed (estimate, not truth). Reassignment
+    /// goes by this; `p` and `covered` are the true score.
+    pub claimed: Vec<bool>,
     pub breaches: usize,
     pub breach_details: Vec<String>,
     /// Smallest true 3D distance of a pair with at least one drone airborne;
@@ -363,6 +367,7 @@ pub fn run(
     let mut positions: Vec<[f64; 3]> = (0..n).map(|i| sw.place(i, [0.0; 3])).collect();
     let mut close = vec![false; pairs.len()];
     let mut covered = vec![false; s.cells.len()];
+    let mut claimed = vec![false; s.cells.len()];
     // cells without a drone, with the round they were orphaned in
     let mut orphans: Vec<(usize, u64)> = Vec::new();
     let mut p_t = Vec::new();
@@ -434,6 +439,9 @@ pub fn run(
             for (&c, &r) in f.cells.iter().zip(f.env.reached()) {
                 covered[c] |= r;
             }
+            for (&c, &b) in f.cells.iter().zip(f.env.believed()) {
+                claimed[c] |= b;
+            }
         }
         let ticks = traces.iter().map(Vec::len).max().unwrap_or(0);
         for k in 0..ticks {
@@ -471,7 +479,7 @@ pub fn run(
                 )
             }));
             u.energy_wh *= r.battery_pct_left / 100.0;
-            let left: Vec<usize> = f.cells.iter().copied().filter(|&c| !covered[c]).collect();
+            let left: Vec<usize> = f.cells.iter().copied().filter(|&c| !claimed[c]).collect();
             if !left.is_empty() || r.end != "landed_home" {
                 u.down = true;
                 for cell in left.into_iter().chain(std::mem::take(&mut u.queue)) {
@@ -568,6 +576,7 @@ pub fn run(
         p: p_t.last().copied().unwrap_or(0.0),
         p_t,
         covered,
+        claimed,
         breaches,
         breach_details,
         min_separation_m,

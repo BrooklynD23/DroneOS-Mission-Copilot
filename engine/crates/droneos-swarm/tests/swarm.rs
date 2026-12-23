@@ -275,8 +275,48 @@ fn zero_breaches_over_500_seeded_runs() {
     println!("runs with a launch refused {refused}; no-fault-run collisions {clean_collisions}");
     println!("min separation {closest:?}");
     println!("collisions {collisions} in {colliding} runs; mean P {mean_p:.3}");
+    let cells = |f: fn(bool, bool) -> bool| -> usize {
+        outcomes
+            .iter()
+            .flat_map(|(_, o)| o.claimed.iter().zip(&o.covered))
+            .filter(|&(&a, &b)| f(a, b))
+            .count()
+    };
+    println!(
+        "cells claimed but missed {}; covered but unclaimed {}",
+        cells(|claimed, covered| claimed && !covered),
+        cells(|claimed, covered| covered && !claimed),
+    );
     for (tag, o) in outcomes.iter().filter(|(_, o)| o.collisions > 0).take(8) {
         println!("  {tag}: {}", o.collisions);
     }
     assert!(breaching.is_empty(), "{breaching:#?}");
+    assert_eq!(collisions, 0, "in {colliding} runs");
+}
+
+/// Scoring uses the true positions; reassignment only what the drones believe.
+#[test]
+fn reassignment_uses_the_estimate_not_the_truth() {
+    // a GNSS offset too small to detect: d1 flies beside its cells and cannot know
+    let faults = FaultSchedule {
+        id: "gnss_bias".into(),
+        held_out: false,
+        events: vec![FaultEvent {
+            t_s: 0.0,
+            drone_id: "d1".into(),
+            group: FaultGroup::Gnss,
+            kind: FaultKind::GnssDegraded,
+            params: serde_json::json!({ "bias_e_m": 0.0, "bias_n_m": 7.0, "sigma_scale": 1.0, "ramp_s": 10.0 }),
+            duration_s: None,
+        }],
+    };
+    let o = run(&scenario(0, 2), &faults, 1, Options::default()).unwrap();
+    assert!(o.p < 1.0, "the bias should cost true coverage: {}", o.p);
+    assert!(
+        !o.ledger
+            .iter()
+            .any(|e| matches!(e, LedgerEvent::Orphaned { .. })),
+        "nothing the drones believe covered may be reassigned: {:?}",
+        o.ledger
+    );
 }
