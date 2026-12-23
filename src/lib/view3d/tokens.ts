@@ -17,4 +17,5 @@ export const TOKENS = {
   fence: "#5fd3c6",
   nofly: "#ff6b57",
   area: "#7ed957",
+  drapeTint: "#8a8a8a",
 } as const;

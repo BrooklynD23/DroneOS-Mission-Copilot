@@ -35,3 +35,8 @@ export function viewFor(positions: Float32Array): View {
     far: radius * 20,
   };
 }
+
+/** Vertical field of view, widened on portrait canvases so the sides stay in. */
+export const fovFor = (aspect: number): number =>
+  (360 / Math.PI) *
+  Math.atan(Math.tan((25 * Math.PI) / 180) / Math.min(aspect, 1));

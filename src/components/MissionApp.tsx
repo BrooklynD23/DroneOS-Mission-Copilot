@@ -1,7 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from "react";
 import { getHealth, postPlan } from "@/lib/api-client";
 import { startEngine } from "@/lib/engine/client";
 import type { ExportFormat } from "@/lib/engine/worker-handler";
@@ -47,6 +54,18 @@ const MapView = dynamic(() => import("./MapView").then((m) => m.MapView), {
   loading: () => <p className={styles.mapLoading}>Loading map…</p>,
 });
 
+// three.js is only fetched when the operator opens the 3D view.
+const Mission3D = dynamic(
+  () => import("./Mission3D").then((m) => m.Mission3D),
+  {
+    ssr: false,
+    loading: () => <p className={styles.mapLoading}>Loading 3D view…</p>,
+  },
+);
+
+// Stable empties: a new array would rebuild the 3D scene on every replay tick.
+const NONE: never[] = [];
+
 // ponytail: playback state updates at 10 Hz; the drone marker has its own effect
 // in MapView, so this can rise if the panels stay cheap enough.
 const UI_TICK_MS = 100;
@@ -88,6 +107,12 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(1);
   const tRef = useRef(0);
+  const [view, setView] = useState<"2d" | "3d">("2d");
+  // The pack for the 3D view; `value` is absent when it failed to load.
+  const [pack, setPack] = useState<{
+    id: string;
+    value?: LoadedSite | null;
+  }>();
 
   const [exportError, setExportError] = useState<string | null>(null);
   const engineRef = useRef<ReturnType<typeof startEngine> | null>(null);
@@ -115,6 +140,22 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   useEffect(() => {
     getHealth().then((h) => setLiveAvailable(h.live_available));
   }, []);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: siteOf is cached per scenario
+  useEffect(() => {
+    if (view !== "3d") return;
+    let cancelled = false;
+    const done = (value?: LoadedSite | null) => {
+      if (!cancelled) setPack({ id: scenario.id, value });
+    };
+    siteOf(scenario).then(done, (e) => {
+      console.warn("Site pack unavailable", e);
+      done();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, scenario]);
 
   const seek = useCallback((next: number) => {
     tRef.current = next;
@@ -330,7 +371,16 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     seek(at);
   };
 
-  const route = routeOf(replay?.mission ?? flow.mission, flow.compiled);
+  const flown = replay?.mission ?? flow.mission;
+  const route = useMemo(
+    () => routeOf(flown, flow.compiled),
+    [flown, flow.compiled],
+  );
+  const drones = useMemo(
+    () => (replay ? [{ id: "drone", samples: replay.samples }] : NONE),
+    [replay],
+  );
+  const site = pack?.id === scenario.id ? pack : undefined;
   const badIds = (flow.validation?.violations ?? []).flatMap((v) =>
     v.waypoint_id ? [v.waypoint_id] : [],
   );
@@ -344,20 +394,63 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
         <ModeBanner mode={mode} model={model} />
       </div>
       <div className={styles.map}>
-        <MapView
-          tileUrl={tileUrl}
-          siteId={scenario.site_pack_id}
-          home={scenario.home}
-          geofence={scenario.constraints.geofence}
-          noFly={scenario.constraints.no_fly}
-          area={flow.area ?? scenario.area}
-          editableArea={idle}
-          onAreaChange={(area) => dispatch({ type: "SET_AREA", area })}
-          path={route}
-          badWaypointIds={replay ? [] : badIds}
-          drone={drone}
-          pois={scenario.pois}
-        />
+        <fieldset className={styles.views}>
+          <legend className={styles.hidden}>Map view</legend>
+          {(["2d", "3d"] as const).map((v) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={view === v}
+              onClick={() => setView(v)}
+            >
+              {v === "2d" ? "2D map" : "3D view"}
+            </button>
+          ))}
+        </fieldset>
+        {view === "2d" ? (
+          <MapView
+            tileUrl={tileUrl}
+            siteId={scenario.site_pack_id}
+            home={scenario.home}
+            geofence={scenario.constraints.geofence}
+            noFly={scenario.constraints.no_fly}
+            area={flow.area ?? scenario.area}
+            editableArea={idle}
+            onAreaChange={(area) => dispatch({ type: "SET_AREA", area })}
+            path={route}
+            badWaypointIds={replay ? NONE : badIds}
+            drone={drone}
+            pois={scenario.pois}
+          />
+        ) : (
+          <div className={styles.view3d}>
+            {!site ? (
+              <p className={styles.mapLoading}>Loading site…</p>
+            ) : (
+              <>
+                {site.value === undefined && (
+                  <p className={styles.mapLoading} role="alert">
+                    ✖ Site pack could not be loaded: flat ground, no buildings.
+                  </p>
+                )}
+                <Mission3D
+                  key={scenario.id}
+                  site={site.value ?? null}
+                  home={scenario.home}
+                  geofence={scenario.constraints.geofence}
+                  noFly={scenario.constraints.no_fly}
+                  area={flow.area ?? scenario.area}
+                  waypoints={route}
+                  violations={
+                    replay ? NONE : (flow.validation?.violations ?? NONE)
+                  }
+                  drones={drones}
+                  t={t}
+                />
+              </>
+            )}
+          </div>
+        )}
       </div>
       <div className={styles.panels}>
         <section

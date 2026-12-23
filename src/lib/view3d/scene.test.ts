@@ -1,12 +1,20 @@
-import { InstancedMesh, Mesh, Sprite, Texture } from "three";
+import {
+  InstancedMesh,
+  Mesh,
+  type MeshBasicMaterial,
+  Sprite,
+  Texture,
+} from "three";
 import { describe, expect, it, vi } from "vitest";
 import type { LoadedSite } from "../sites";
+import { viewFor } from "./camera";
 import { HOME, RAMP } from "./fixtures.test-util";
 import {
   attributionLines,
   buildObjects,
   describeScene,
   disposeObjects,
+  openingView,
   placeDrones,
   poseAttribute,
 } from "./scene";
@@ -100,12 +108,41 @@ describe("buildObjects", () => {
     disposeObjects(g);
     expect(spy).toHaveBeenCalled();
   });
+  it("dims the drape so the thin outlines stay readable on it", () => {
+    const g = buildObjects(
+      describeScene({ ...input, site, layerId: layer.id }),
+      {
+        loadTexture: () => new Texture(),
+      },
+    );
+    const drape = g.getObjectByName("drape") as Mesh;
+    expect((drape.material as MeshBasicMaterial).color.r).toBeLessThan(0.5);
+  });
+
   it("skips empty layers", () => {
     const g = buildObjects(
       describeScene({ ...input, site: null, waypoints: [] }),
     );
     expect(g.getObjectByName("markers")).toBeUndefined();
     expect(g.getObjectByName("buildings")).toBeUndefined();
+  });
+});
+
+describe("openingView", () => {
+  it("frames the geofence, still reaching the far edge of the terrain", () => {
+    const data = describeScene({ ...input, site });
+    const view = openingView(data);
+    const fence = viewFor(data.outlines[0]?.positions ?? new Float32Array());
+    // Backed off, so the whole fence fits the 50 degree view.
+    const distance = (p: number[], q: number[]) =>
+      Math.hypot(...p.map((v, i) => v - (q[i] ?? 0)));
+    expect(distance(view.position, view.target)).toBeCloseTo(
+      1.4 * distance(fence.position, fence.target),
+    );
+    expect(view.target).toEqual(fence.target);
+    expect(view.far).toBe(
+      Math.max(fence.far, viewFor(data.terrain.positions).far),
+    );
   });
 });
 

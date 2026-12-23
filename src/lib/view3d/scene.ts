@@ -26,6 +26,7 @@ import type { LatLon, Ring } from "../schema/geo";
 import type { Violation } from "../schema/validation";
 import type { LoadedSite } from "../sites";
 import { buildBuildings } from "./buildings";
+import { type View, viewFor } from "./camera";
 import {
   buildOutline,
   buildRoute,
@@ -122,6 +123,19 @@ export function describeScene(input: SceneInput): SceneData {
   };
 }
 
+/** Frames the geofence, not the whole (much larger) terrain around it. */
+export function openingView(data: SceneData): View {
+  const terrain = viewFor(data.terrain.positions);
+  const fence = data.outlines.find((o) => o.kind === "fence");
+  if (!fence) return terrain;
+  const view = viewFor(fence.positions);
+  // Backed off: at viewFor's distance the near fence edge is cut off.
+  const position = view.target.map(
+    (t, i) => t + 1.4 * ((view.position[i] ?? t) - t),
+  ) as View["position"];
+  return { ...view, position, far: Math.max(view.far, terrain.far) };
+}
+
 export const attributionLines = (
   site: LoadedSite | null,
   layerId?: string,
@@ -199,7 +213,9 @@ export function buildObjects(
   if (data.drape && options.loadTexture) {
     const map = options.loadTexture(data.drape.url);
     map.colorSpace = SRGBColorSpace;
-    group.add(mesh("drape", data.drape, new MeshBasicMaterial({ map })));
+    // Dimmed: the 1 px fence and no-fly lines vanish on a light raster.
+    const material = new MeshBasicMaterial({ map, color: TOKENS.drapeTint });
+    group.add(mesh("drape", data.drape, material));
   }
   const translucent = (color: string, opacity: number) =>
     new MeshBasicMaterial({

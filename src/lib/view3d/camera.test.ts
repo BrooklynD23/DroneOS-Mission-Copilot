@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { viewFor } from "./camera";
+import { fovFor, viewFor } from "./camera";
 
 describe("viewFor", () => {
   it("looks at the centre from the south and above, far plane beyond", () => {
@@ -14,5 +14,14 @@ describe("viewFor", () => {
     const v = viewFor(new Float32Array());
     expect(v.target).toEqual([0, 0, 0]);
     expect(v.position.every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("fovFor", () => {
+  it("keeps 50 degrees across the narrow side of the canvas", () => {
+    expect(fovFor(1.5)).toBeCloseTo(50);
+    expect(fovFor(1)).toBeCloseTo(50);
+    const half = (deg: number) => Math.tan((deg * Math.PI) / 360);
+    expect(half(fovFor(0.5)) * 0.5).toBeCloseTo(half(50));
   });
 });

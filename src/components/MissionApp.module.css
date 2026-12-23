@@ -23,6 +23,38 @@
   overflow: hidden;
 }
 
+.views {
+  display: flex;
+  gap: var(--space-xs);
+  margin: 0;
+  padding: var(--space-xs);
+  border: 0;
+}
+
+.views button[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* The scene fills its parent, so the height is set here. */
+.view3d {
+  display: flex;
+  flex-direction: column;
+  height: clamp(24rem, 70dvh, 40rem);
+}
+
+.view3d > section {
+  flex: 1;
+}
+
 .mapLoading {
   margin: var(--space-md);
   color: var(--muted);

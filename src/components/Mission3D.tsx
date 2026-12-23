@@ -12,13 +12,14 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { WebGPURenderer } from "three/webgpu";
-import { viewFor } from "../lib/view3d/camera";
+import { fovFor } from "../lib/view3d/camera";
 import { type Drone, dronePoses } from "../lib/view3d/route";
 import {
   attributionLines,
   buildObjects,
   describeScene,
   disposeObjects,
+  openingView,
   placeDrones,
   poseAttribute,
   type SceneInput,
@@ -105,6 +106,7 @@ export function Mission3D(props: Mission3DProps) {
         if (!w || !h) return;
         renderer.setSize(w, h, false);
         camera.aspect = w / h;
+        camera.fov = fovFor(camera.aspect);
         camera.updateProjectionMatrix();
       });
       resize.observe(el);
@@ -157,11 +159,11 @@ export function Mission3D(props: Mission3DProps) {
     });
     stage.scene.add(next);
     setGroup(next);
-    // Frame the site once; later edits keep the operator's viewpoint.
+    // Frame the geofence once; later edits keep the operator's viewpoint.
     const key = `${site?.site.id}:${home.lat},${home.lon}`;
     if (framed.current !== key) {
       framed.current = key;
-      const view = viewFor(data.terrain.positions);
+      const view = openingView(data);
       stage.camera.position.set(...view.position);
       stage.camera.near = view.near;
       stage.camera.far = view.far;
