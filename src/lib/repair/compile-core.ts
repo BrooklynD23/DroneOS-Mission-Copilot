@@ -61,6 +61,15 @@ export function compileSpecWith(
           reserve_pct: c.reserve_pct,
         },
       },
+      // the fence the verdict below checks, and the AGL band of the limits
+      envelope_site: {
+        geofence: c.geofence,
+        no_fly: c.no_fly,
+        agl_band_m: [
+          site?.site.agl_band_m[0] ?? c.min_alt_m,
+          Math.min(site?.site.agl_band_m[1] ?? c.ceiling_m, 500),
+        ],
+      },
       ...(site && {
         buildings: site.buildings,
         surface: site.surface,

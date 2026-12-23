@@ -1,1 +1,1 @@
-{"home":{"lat":47.397742,"lon":8.545594},"terrain":{"kind":"flat","elev_m":400}}
+{"home":{"lat":47.397742,"lon":8.545594},"terrain":{"kind":"flat","elev_m":400},"envelope_site":{"geofence":[{"lat":47.387742,"lon":8.535594},{"lat":47.387742,"lon":8.555594},{"lat":47.407742,"lon":8.555594},{"lat":47.407742,"lon":8.535594}],"no_fly":[],"agl_band_m":[5,120]}}

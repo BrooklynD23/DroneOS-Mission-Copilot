@@ -33,9 +33,25 @@ function hill() {
   return { kind, lat0, lon0, dlat, dlon, rows, cols, heights_m };
 }
 
+// Synthetic fence, 0.01 degrees each way from home, for the default envelope.
+const corner = (dLat: number, dLon: number) => ({
+  lat: HOME.lat + dLat,
+  lon: HOME.lon + dLon,
+});
+const envelope_site = {
+  geofence: [
+    corner(-0.01, -0.01),
+    corner(-0.01, 0.01),
+    corner(0.01, 0.01),
+    corner(0.01, -0.01),
+  ],
+  no_fly: [],
+  agl_band_m: [5, 120] as [number, number],
+};
+const flat = { kind: "flat" as const, elev_m: 400 };
 const sites = {
-  flat: { home: HOME, terrain: { kind: "flat" as const, elev_m: 400 } },
-  hill: { home: HOME, terrain: hill() },
+  flat: { home: HOME, terrain: flat, envelope_site },
+  hill: { home: HOME, terrain: hill(), envelope_site },
 };
 
 const save = (path: string, data: unknown) =>

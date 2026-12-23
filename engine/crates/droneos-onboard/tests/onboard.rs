@@ -1,0 +1,383 @@
+use droneos_engine::envelope::{BatteryFloor, BatteryFloorMode, Contingency, Envelope, Zone};
+use droneos_engine::geo::{
+    Enu, LatLon, point_in_ring, ring_xy, segment_intersects_ring, segment_within_ring,
+};
+use droneos_engine::mission_v2::{Action, EngineWaypoint};
+use droneos_engine::terrain::Terrain;
+use droneos_onboard::executive::Rung;
+use droneos_onboard::guard::{Guard, GuardInput};
+use droneos_onboard::health::Gnss;
+use droneos_onboard::replanner::{Request, Segment, check_route, replan};
+use droneos_onboard::runtime::Onboard;
+use droneos_onboard::terrain_match::{Match, TerrainMatcher};
+use droneos_onboard::{Airframe, Command, GnssFix, SensorFrame};
+use proptest::prelude::*;
+
+const HOME: LatLon = LatLon::new(47.0, 8.0);
+
+fn ll(e: f64, n: f64) -> LatLon {
+    Enu::new(HOME).to_ll([e, n])
+}
+
+fn envelope() -> Envelope {
+    Envelope {
+        hard_fence: vec![
+            ll(-500.0, -500.0),
+            ll(500.0, -500.0),
+            ll(500.0, 500.0),
+            ll(-500.0, 500.0),
+        ],
+        no_fly: vec![],
+        agl_band_m: [10.0, 120.0],
+        battery_floor: BatteryFloor {
+            mode: BatteryFloorMode::DynamicRth,
+            margin_pct: 20.0,
+        },
+        t_link_max_s: 60.0,
+        sigma_max_m: 10.0,
+        landing_sites: vec![ll(250.0, 0.0)],
+        allowed: vec![
+            Contingency::Continue,
+            Contingency::ContinueDegraded,
+            Contingency::SkipSegment,
+            Contingency::HoldForLink,
+            Contingency::Rth,
+            Contingency::LandSite,
+            Contingency::LandNow,
+        ],
+        objective_priority: vec!["a".into(), "b".into()],
+    }
+}
+
+fn airframe() -> Airframe {
+    Airframe {
+        battery_wh: 100.0,
+        cruise_power_w: 360.0,
+        speed_mps: 10.0,
+        motors: 4,
+    }
+}
+
+fn wp(id: &str, e: f64, n: f64) -> EngineWaypoint {
+    let p = ll(e, n);
+    EngineWaypoint {
+        id: id.into(),
+        lat: p.lat,
+        lon: p.lon,
+        alt_amsl_m: 40.0,
+        alt_agl_m: 40.0,
+        alt_rel_home_m: 40.0,
+        action: Action::Photo,
+        gimbal: None,
+        hold_s: None,
+        yaw_deg: None,
+    }
+}
+
+fn segments() -> Vec<Segment> {
+    vec![
+        Segment {
+            id: "a".into(),
+            waypoints: vec![wp("wp1", 100.0, 0.0), wp("wp2", 200.0, 0.0)],
+        },
+        Segment {
+            id: "b".into(),
+            waypoints: vec![wp("wp3", 200.0, 400.0), wp("wp4", -400.0, 400.0)],
+        },
+    ]
+}
+
+fn frame(t: f64, e: f64, n: f64) -> SensorFrame {
+    SensorFrame {
+        t_s: t,
+        gnss: Some(GnssFix {
+            pos: ll(e, n),
+            accuracy_m: 1.0,
+        }),
+        accel_enu_mps2: [0.0; 3],
+        baro_amsl_m: 40.0,
+        mag_heading_deg: Some(90.0),
+        agl_m: Some(40.0),
+        vio_delta_m: Some([0.0, 0.0]),
+        neighbours: vec![],
+        link_age_s: 0.0,
+        battery_pct: 100.0,
+        motors_out: 0,
+        thrust_frac: 1.0,
+    }
+}
+
+fn onboard() -> Onboard {
+    Onboard::new(envelope(), HOME, Terrain::default(), airframe(), segments()).unwrap()
+}
+
+/// Settle at (e, n), then apply `edit` to one more frame.
+fn rung_after(e: f64, edit: impl Fn(&mut SensorFrame)) -> Rung {
+    let mut o = onboard();
+    for t in 0..3 {
+        o.step(&frame(f64::from(t), e, 0.0));
+    }
+    let mut f = frame(3.0, e, 0.0);
+    edit(&mut f);
+    o.step(&f).rung
+}
+
+#[test]
+fn scripted_frames_reach_every_rung() {
+    assert_eq!(rung_after(50.0, |_| {}), Rung::Continue);
+    assert_eq!(
+        rung_after(50.0, |f| f.thrust_frac = 0.7),
+        Rung::ContinueDegraded
+    );
+    // enough to get home and finish "a", not "b"
+    assert_eq!(
+        rung_after(50.0, |f| f.battery_pct = 30.0),
+        Rung::SkipSegment
+    );
+    assert_eq!(rung_after(50.0, |f| f.link_age_s = 15.0), Rung::HoldForLink);
+    assert_eq!(rung_after(50.0, |f| f.link_age_s = 60.0), Rung::Rth);
+    // 300 m out: home needs ~3 %, the site at 250 m needs less than we have
+    assert_eq!(rung_after(300.0, |f| f.battery_pct = 3.0), Rung::LandSite);
+    assert_eq!(rung_after(50.0, |f| f.motors_out = 1), Rung::LandNow);
+}
+
+#[test]
+fn guard_forces_rth_at_t_link_max() {
+    let mut g = Guard::new(envelope(), HOME, 0.01, 0.1);
+    let at = ll(50.0, 0.0);
+    let go = Command::Setpoint {
+        to: ll(100.0, 0.0),
+        agl_m: 40.0,
+    };
+    let mut input = GuardInput {
+        pos: at,
+        agl_m: 40.0,
+        sigma_m: 1.0,
+        battery_pct: 90.0,
+        link_age_s: 59.9,
+        unflyable: false,
+    };
+    assert_eq!(g.check(&input, go), go);
+    input.link_age_s = 60.0;
+    assert_eq!(
+        g.check(&input, go),
+        Command::Rth {
+            to: HOME,
+            agl_m: 40.0
+        }
+    );
+}
+
+/// 3 km square DEM with two unequal hills, or flat.
+fn dem(height: f64) -> Terrain {
+    let (n, step) = (301usize, 10.0);
+    let sw = ll(-1500.0, -1500.0);
+    let ne = ll(1500.0, 1500.0);
+    let heights_m = (0..n * n)
+        .map(|i| {
+            let (e, no) = (
+                (i % n) as f64 * step - 1500.0,
+                (i / n) as f64 * step - 1500.0,
+            );
+            let hill = |ce: f64, cn: f64, r: f64| {
+                (-((e - ce).powi(2) + (no - cn).powi(2)) / (r * r)).exp()
+            };
+            (height * (hill(150.0, 60.0, 130.0) + 0.6 * hill(-90.0, -80.0, 70.0))) as f32
+        })
+        .collect();
+    Terrain::Grid {
+        lat0: sw.lat,
+        lon0: sw.lon,
+        dlat: (ne.lat - sw.lat) / (n - 1) as f64,
+        dlon: (ne.lon - sw.lon) / (n - 1) as f64,
+        rows: n,
+        cols: n,
+        heights_m,
+    }
+}
+
+fn matched(t: &Terrain, offset: [f64; 2]) -> Match {
+    let mut m = TerrainMatcher::default();
+    let mut out = Match::Insufficient;
+    for i in 0..40 {
+        let (e, n) = (-200.0 + 10.0 * f64::from(i), 20.0);
+        let ground = t.elevation(ll(e, n));
+        // the dead-reckoned position is wrong by `offset`
+        m.push([e + offset[0], n + offset[1]], ground);
+        out = m.solve(t, &Enu::new(HOME));
+    }
+    out
+}
+
+#[test]
+fn terrain_match_converges_on_the_hill_and_reports_low_relief_on_flat() {
+    let Match::Fix { offset } = matched(&dem(80.0), [35.0, -25.0]) else {
+        panic!("no fix")
+    };
+    assert!(
+        (offset[0] + 35.0).abs() <= 5.0 && (offset[1] - 25.0).abs() <= 5.0,
+        "{offset:?}"
+    );
+    assert_eq!(matched(&dem(0.0), [35.0, -25.0]), Match::LowRelief);
+}
+
+#[test]
+fn spoof_ramp_is_detected_in_bounded_time_on_the_hill() {
+    let terrain = dem(80.0);
+    let mut o = Onboard::new(envelope(), HOME, terrain.clone(), airframe(), segments()).unwrap();
+    for t in 0..90 {
+        let e = -300.0 + 5.0 * f64::from(t);
+        let ground = terrain.elevation(ll(e, 0.0));
+        let ramp = (f64::from(t) - 30.0).max(0.0); // 1 m/s northward from t = 30
+        let mut f = frame(f64::from(t), e, ramp);
+        f.baro_amsl_m = 120.0;
+        f.agl_m = Some(120.0 - ground);
+        f.vio_delta_m = Some([if t == 0 { 0.0 } else { 5.0 }, 0.0]);
+        let spoofed = o.step(&f).health.gnss == Gnss::Spoofed;
+        assert!(!(spoofed && t <= 30), "false alarm at {t}");
+        if spoofed {
+            assert!(t <= 60, "late: {t}");
+            return;
+        }
+    }
+    panic!("never detected");
+}
+
+#[test]
+fn neighbour_ranges_expose_a_jump() {
+    let mut o = onboard();
+    let mut f = frame(0.0, 0.0, 0.0);
+    o.step(&f);
+    f = frame(1.0, 40.0, 0.0);
+    f.vio_delta_m = None;
+    f.neighbours = vec![droneos_onboard::NeighbourRange {
+        pos: ll(100.0, 0.0),
+        range_m: 100.0,
+    }];
+    assert_eq!(o.step(&f).health.gnss, Gnss::Spoofed);
+}
+
+fn legal(env: &Envelope, p: LatLon) -> bool {
+    point_in_ring(p.xy(), &ring_xy(&env.hard_fence))
+        && !env
+            .no_fly
+            .iter()
+            .any(|z| point_in_ring(p.xy(), &ring_xy(&z.ring)))
+}
+
+/// Concave (U-shaped) fence with a no-fly square.
+fn awkward() -> Envelope {
+    let mut e = envelope();
+    e.hard_fence = [
+        (-300.0, -100.0),
+        (300.0, -100.0),
+        (300.0, 300.0),
+        (100.0, 300.0),
+        (100.0, 50.0),
+        (-100.0, 50.0),
+        (-100.0, 300.0),
+        (-300.0, 300.0),
+    ]
+    .map(|(x, y)| ll(x, y))
+    .to_vec();
+    e.no_fly = vec![Zone {
+        id: "z".into(),
+        name: "z".into(),
+        ring: vec![
+            ll(100.0, -60.0),
+            ll(160.0, -60.0),
+            ll(160.0, 0.0),
+            ll(100.0, 0.0),
+        ],
+    }];
+    e.landing_sites = vec![ll(200.0, 200.0), ll(900.0, 900.0), ll(-200.0, 0.0)];
+    e
+}
+
+fn command() -> impl Strategy<Value = Command> {
+    let p = (-800.0..800.0, -800.0..800.0).prop_map(|(x, y)| ll(x, y));
+    prop_oneof![
+        (p.clone(), -50.0..300.0).prop_map(|(to, agl_m)| Command::Setpoint { to, agl_m }),
+        Just(Command::Hold),
+        (p.clone(), -50.0..300.0).prop_map(|(to, agl_m)| Command::Rth { to, agl_m }),
+        p.prop_map(|s| Command::Land { site: Some(s) }),
+    ]
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(2000))]
+
+    #[test]
+    fn guard_never_commands_outside_the_fence(
+        script in prop::collection::vec(
+            ((-500.0..500.0f64, -300.0..500.0f64), 0.0..15.0f64, 0.0..100.0f64, 0.0..90.0f64, prop::bool::weighted(0.05), command()),
+            1..30,
+        ),
+    ) {
+        let env = awkward();
+        let fence = ring_xy(&env.hard_fence);
+        let mut g = Guard::new(env.clone(), HOME, 0.01, 0.1);
+        for ((e, n), sigma_m, battery_pct, link_age_s, unflyable, cmd) in script {
+            let pos = ll(e, n);
+            let input = GuardInput { pos, agl_m: 40.0, sigma_m, battery_pct, link_age_s, unflyable };
+            // the latched guard, and a fresh one so early latches do not hide cases
+            for out in [g.check(&input, cmd), Guard::new(env.clone(), HOME, 0.01, 0.1).check(&input, cmd)] {
+            let target = match out {
+                Command::Setpoint { to, .. } | Command::Rth { to, .. } => Some(to),
+                Command::Land { site } => site,
+                Command::Hold => None,
+            };
+            if let Some(to) = target {
+                prop_assert!(legal(&env, pos) && legal(&env, to), "{out:?} from {pos:?}");
+                prop_assert!(segment_within_ring(pos.xy(), to.xy(), &fence), "{out:?}");
+                for z in &env.no_fly {
+                    prop_assert!(!segment_intersects_ring(pos.xy(), to.xy(), &ring_xy(&z.ring)));
+                }
+            }
+            if let Command::Setpoint { agl_m, .. } | Command::Rth { agl_m, .. } = out {
+                prop_assert!((10.0..=120.0).contains(&agl_m));
+            }
+            }
+        }
+    }
+}
+
+proptest! {
+    #[test]
+    fn replanner_never_emits_a_route_the_validator_rejects(
+        points in prop::collection::vec((-400.0..400.0f64, -200.0..400.0f64), 1..8),
+        from in (-250.0..250.0f64, -90.0..40.0f64),
+        battery in 0.0..100.0f64,
+    ) {
+        let env = awkward();
+        let remaining: Vec<Segment> = points.iter().enumerate()
+            .map(|(i, &(e, n))| Segment { id: format!("s{i}"), waypoints: vec![wp(&format!("wp{i}"), e, n)] })
+            .collect();
+        let terrain = Terrain::default();
+        let req = Request {
+            envelope: &env, terrain: &terrain, home: HOME, airframe: airframe(),
+            from: ll(from.0, from.1), from_alt_rel_m: 40.0, battery_pct: battery, max_flight_s: None,
+        };
+        if let Some(plan) = replan(&req, &remaining) {
+            prop_assert_eq!(check_route(&req, &plan.route), Ok(()));
+        }
+    }
+}
+
+#[test]
+fn replanner_drops_the_lowest_priority_segment_first() {
+    let env = envelope();
+    let terrain = Terrain::default();
+    let req = Request {
+        envelope: &env,
+        terrain: &terrain,
+        home: HOME,
+        airframe: airframe(),
+        from: HOME,
+        from_alt_rel_m: 40.0,
+        battery_pct: 30.0,
+        max_flight_s: None,
+    };
+    let plan = replan(&req, &segments()).unwrap();
+    assert_eq!(plan.skipped, vec!["b".to_string()]);
+}

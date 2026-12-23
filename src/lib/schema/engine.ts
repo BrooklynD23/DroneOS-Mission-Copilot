@@ -1,8 +1,9 @@
 // What goes into the engine (Rust: `patterns::CompileInput`, `api::ValidateInput`).
 import { z } from "zod";
-import { LatLon } from "./geo";
+import { Envelope } from "./envelope";
+import { LatLon, Ring } from "./geo";
 import { Mission } from "./mission";
-import { Constraints } from "./scenario";
+import { Constraints, NoFlyZone } from "./scenario";
 import { MissionSpec } from "./spec";
 
 export const Terrain = z.discriminatedUnion("kind", [
@@ -73,6 +74,18 @@ export const Mesh = z
   .strict();
 export type Mesh = z.infer<typeof Mesh>;
 
+/** What the default contingency envelope takes from the site. */
+export const EnvelopeSite = z
+  .object({
+    geofence: Ring,
+    no_fly: z.array(NoFlyZone).max(10),
+    agl_band_m: Envelope.shape.agl_band_m,
+    // Pre-approved landing points; home when absent.
+    landing_sites: Envelope.shape.landing_sites.optional(),
+  })
+  .strict();
+export type EnvelopeSite = z.infer<typeof EnvelopeSite>;
+
 export const CompileInput = z
   .object({
     spec: MissionSpec,
@@ -87,6 +100,8 @@ export const CompileInput = z
     surface: Terrain.optional(),
     min_clearance_m: z.number().min(0.1).max(100).optional(),
     mesh: Mesh.optional(),
+    // With it, the output carries the default contingency envelope.
+    envelope_site: EnvelopeSite.optional(),
   })
   .strict();
 export type CompileInput = z.input<typeof CompileInput>;

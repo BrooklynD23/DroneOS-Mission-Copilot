@@ -1,0 +1,13 @@
+[package]
+name = "droneos-sim"
+description = "DroneOS Tier A simulator (TIER A SIM): seeded, deterministic multirotor, sensor, comms and fault models."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+droneos-engine = { path = "../droneos-engine", default-features = false }
+serde.workspace = true
+serde_json.workspace = true

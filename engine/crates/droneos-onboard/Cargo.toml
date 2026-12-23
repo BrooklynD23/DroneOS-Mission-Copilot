@@ -1,0 +1,14 @@
+[package]
+name = "droneos-onboard"
+description = "DroneOS onboard runtime: estimator, health, executive, replanner, guard. Simulation only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+droneos-engine = { path = "../droneos-engine", default-features = false }
+
+[dev-dependencies]
+proptest.workspace = true

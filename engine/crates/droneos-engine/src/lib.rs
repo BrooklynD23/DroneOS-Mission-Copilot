@@ -8,6 +8,7 @@
 pub mod api;
 pub mod camera;
 pub mod envelope;
+pub mod envelope_compile;
 pub mod export;
 pub mod geo;
 pub mod geo_utm;

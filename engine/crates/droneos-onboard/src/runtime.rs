@@ -1,0 +1,285 @@
+//! One tick: estimate, check health, decide, replan, then let the guard have the
+//! last word.
+
+use crate::estimator::Ekf;
+use crate::executive::{Conditions, Executive, Rung};
+use crate::guard::{Guard, GuardInput};
+use crate::health::{self, CHI2_GATE, Gnss, Health, Link, VioCheck};
+use crate::replanner::{Request, Segment, replan};
+use crate::terrain_match::{Match, TerrainMatcher};
+use crate::types::{Airframe, Command, SensorFrame};
+use droneos_engine::envelope::Envelope;
+use droneos_engine::geo::{Enu, LatLon, haversine_m};
+use droneos_engine::terrain::Terrain;
+
+const REACHED_M: f64 = 5.0;
+/// Terrain match disagreement that means the fix is false.
+const TERRAIN_SPOOF_M: f64 = 15.0;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Output {
+    pub command: Command,
+    pub rung: Rung,
+    pub health: Health,
+    pub position: LatLon,
+    pub sigma_m: f64,
+}
+
+pub struct Onboard {
+    env: Envelope,
+    home: LatLon,
+    enu: Enu,
+    terrain: Terrain,
+    airframe: Airframe,
+    remaining: Vec<Segment>,
+    ekf: Option<Ekf>,
+    /// Integrated VIO (falls back to the estimated velocity).
+    odom: [f64; 2],
+    vio: VioCheck,
+    matcher: TerrainMatcher,
+    health: Health,
+    exec: Executive,
+    guard: Guard,
+    t_s: Option<f64>,
+}
+
+impl Onboard {
+    pub fn new(
+        env: Envelope,
+        home: LatLon,
+        terrain: Terrain,
+        airframe: Airframe,
+        segments: Vec<Segment>,
+    ) -> Result<Self, String> {
+        env.check()?;
+        terrain.check()?;
+        let guard = Guard::new(
+            env.clone(),
+            home,
+            airframe.pct_per_m(),
+            airframe.pct_per_s(),
+        );
+        Ok(Self {
+            env,
+            home,
+            enu: Enu::new(home),
+            terrain,
+            airframe,
+            remaining: segments,
+            ekf: None,
+            odom: [0.0; 2],
+            vio: VioCheck::default(),
+            matcher: TerrainMatcher::default(),
+            health: Health::default(),
+            exec: Executive::default(),
+            guard,
+            t_s: None,
+        })
+    }
+
+    /// Fuse one frame; returns horizontal position, height above home and sigma.
+    fn estimate(&mut self, f: &SensorFrame) -> ([f64; 2], f64, f64) {
+        let dt = self.t_s.map_or(0.0, |t| (f.t_s - t).max(0.0));
+        self.t_s = Some(f.t_s);
+        let up = f.baro_amsl_m - self.terrain.elevation(self.home);
+        let first = self.ekf.is_none();
+        let ekf = self.ekf.get_or_insert_with(|| {
+            let (xy, var) = f.gnss.map_or(([0.0; 2], 25.0), |g| {
+                (self.enu.to_xy(g.pos), g.accuracy_m.powi(2))
+            });
+            Ekf::new([xy[0], xy[1], up], var)
+        });
+        ekf.predict(dt, f.accel_enu_mps2);
+        ekf.update(2, up, 1.0);
+        let step = match f.vio_delta_m {
+            Some(d) => {
+                if dt > 0.0 {
+                    ekf.update(3, d[0] / dt, 0.09);
+                    ekf.update(4, d[1] / dt, 0.09);
+                }
+                d
+            }
+            None => [ekf.x[3] * dt, ekf.x[4] * dt],
+        };
+        self.odom = [self.odom[0] + step[0], self.odom[1] + step[1]];
+
+        // terrain match, searched around the current estimate
+        if let Some(agl) = f.agl_m
+            && self.matcher.push(self.odom, f.baro_amsl_m - agl)
+        {
+            let shift = [ekf.x[0] - self.odom[0], ekf.x[1] - self.odom[1]];
+            self.health.terrain = self.matcher.solve_from(&self.terrain, &self.enu, shift);
+        }
+
+        let spoofed = self.health.gnss == Gnss::Spoofed;
+        self.health.gnss = match f.gnss {
+            _ if spoofed => Gnss::Spoofed,
+            None => {
+                self.vio.clear();
+                Gnss::Lost
+            }
+            Some(g) => {
+                let z = self.enu.to_xy(g.pos);
+                let r = g.accuracy_m.powi(2).max(0.25);
+                let limit = (4.0 * g.accuracy_m).max(8.0);
+                let by_neighbour = f.neighbours.iter().any(|n| {
+                    let at = self.enu.to_xy(n.pos);
+                    ((z[0] - at[0]).hypot(z[1] - at[1]) - n.range_m).abs() > limit
+                });
+                let by_vio = f
+                    .vio_delta_m
+                    .and_then(|_| self.vio.check(f.t_s, z, self.odom, g.accuracy_m));
+                let by_terrain = matches!(self.health.terrain, Match::Fix { offset }
+                    if offset[0].hypot(offset[1]) > TERRAIN_SPOOF_M.max(limit));
+                if by_neighbour || by_vio.is_some() || by_terrain {
+                    if let Some(p) = by_vio {
+                        ekf.reset_horizontal(p, 4.0 * r);
+                    }
+                    Gnss::Spoofed
+                } else if !first && ekf.chi2(0, z[0], r) + ekf.chi2(1, z[1], r) > CHI2_GATE {
+                    Gnss::Degraded
+                } else {
+                    ekf.update(0, z[0], r);
+                    ekf.update(1, z[1], r);
+                    if g.accuracy_m > self.env.sigma_max_m / 2.0 {
+                        Gnss::Degraded
+                    } else {
+                        Gnss::Good
+                    }
+                }
+            }
+        };
+        if self.health.gnss != Gnss::Good {
+            for n in &f.neighbours {
+                ekf.update_range(self.enu.to_xy(n.pos), n.range_m, 4.0);
+            }
+            if let Match::Fix { offset } = self.health.terrain {
+                ekf.update(0, ekf.x[0] + offset[0], 25.0);
+                ekf.update(1, ekf.x[1] + offset[1], 25.0);
+                // a fix is used once
+                self.health.terrain = Match::Insufficient;
+            }
+        }
+        ([ekf.x[0], ekf.x[1]], ekf.x[2], ekf.sigma_m())
+    }
+
+    pub fn step(&mut self, f: &SensorFrame) -> Output {
+        let (xy, up, sigma) = self.estimate(f);
+        let pos = self.enu.to_ll(xy);
+        (self.health.unflyable, self.health.thrust_degraded) =
+            health::thrust(f, self.airframe.motors);
+        self.health.link = health::link(f.link_age_s);
+        let agl = f.agl_m.unwrap_or_else(|| {
+            up + self.terrain.elevation(self.home) - self.terrain.elevation(pos)
+        });
+
+        if let Some(s) = self.remaining.first_mut() {
+            if s.waypoints
+                .first()
+                .is_some_and(|w| haversine_m(pos, LatLon::new(w.lat, w.lon)) <= REACHED_M)
+            {
+                s.waypoints.remove(0);
+            }
+            if s.waypoints.is_empty() {
+                self.remaining.remove(0);
+            }
+        }
+        // ponytail: replans every tick; cache on condition changes if 50 Hz is too slow
+        let plan = replan(
+            &Request {
+                envelope: &self.env,
+                terrain: &self.terrain,
+                home: self.home,
+                airframe: self.airframe,
+                from: pos,
+                from_alt_rel_m: up,
+                battery_pct: f.battery_pct,
+                max_flight_s: None,
+            },
+            &self.remaining,
+        );
+        let kept: Vec<&Segment> = self
+            .remaining
+            .iter()
+            .filter(|s| plan.as_ref().is_some_and(|p| !p.skipped.contains(&s.id)))
+            .collect();
+        let next = plan.as_ref().and_then(|p| p.route.first());
+        let home_pct = self.guard.energy_pct(pos, self.home, agl);
+        let site = self.guard.landing_site(pos, f.battery_pct, agl);
+        let rung = self.exec.step(
+            &Conditions {
+                unflyable: self.health.unflyable,
+                lost: !(sigma <= self.env.sigma_max_m),
+                sigma_near: sigma > 0.8 * self.env.sigma_max_m,
+                home_reachable: f.battery_pct >= home_pct,
+                site_reachable: site.is_some(),
+                battery_at_floor: f.battery_pct <= self.env.battery_floor.margin_pct + home_pct,
+                link_expired: f.link_age_s >= self.env.t_link_max_s,
+                link_lost: self.health.link == Link::Lost,
+                holding_cheaper: next.is_some_and(|w| {
+                    haversine_m(self.home, LatLon::new(w.lat, w.lon)) > haversine_m(self.home, pos)
+                }),
+                must_skip: plan.as_ref().is_some_and(|p| !p.skipped.is_empty()),
+                nothing_left: kept.is_empty(),
+                degraded: self.health.gnss != Gnss::Good
+                    || self.health.thrust_degraded
+                    || self.health.link == Link::Intermittent,
+            },
+            &self.env.allowed,
+        );
+        let fly = next.map(|w| (LatLon::new(w.lat, w.lon), w.alt_agl_m));
+        let proposed = match rung {
+            Rung::Continue | Rung::ContinueDegraded | Rung::SkipSegment => {
+                // ponytail: `Command` has no speed, so "slower" is left to the autopilot
+                fly.map_or(Command::Hold, |(to, agl_m)| Command::Setpoint { to, agl_m })
+            }
+            Rung::HoldForLink => Command::Hold,
+            Rung::Rth => {
+                // the first leg of the validated way home
+                let home = replan(
+                    &Request {
+                        envelope: &self.env,
+                        terrain: &self.terrain,
+                        home: self.home,
+                        airframe: self.airframe,
+                        from: pos,
+                        from_alt_rel_m: up,
+                        battery_pct: f.battery_pct + self.env.battery_floor.margin_pct,
+                        max_flight_s: None,
+                    },
+                    &[],
+                );
+                let to = home
+                    .and_then(|p| p.route.first().map(|w| LatLon::new(w.lat, w.lon)))
+                    .filter(|&to| haversine_m(pos, to) > REACHED_M)
+                    .unwrap_or(self.home);
+                Command::Rth { to, agl_m: agl }
+            }
+            Rung::LandSite => Command::Land { site },
+            Rung::LandNow => Command::Land { site: None },
+        };
+        if rung == Rung::SkipSegment
+            && let Some(p) = &plan
+        {
+            self.remaining.retain(|s| !p.skipped.contains(&s.id));
+        }
+        let command = self.guard.check(
+            &GuardInput {
+                pos,
+                agl_m: agl,
+                sigma_m: sigma,
+                battery_pct: f.battery_pct,
+                link_age_s: f.link_age_s,
+                unflyable: self.health.unflyable,
+            },
+            proposed,
+        );
+        Output {
+            command,
+            rung,
+            health: self.health,
+            position: pos,
+            sigma_m: sigma,
+        }
+    }
+}

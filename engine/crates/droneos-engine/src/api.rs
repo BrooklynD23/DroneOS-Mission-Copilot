@@ -4,6 +4,7 @@
 //! ponytail: JSON copies cost ~O(waypoints); fine up to thousands of waypoints.
 //! Upgrade path for meshes and swarm batches: typed arrays / zero-copy buffers.
 
+use crate::envelope_compile::{EnvelopeSite, default_envelope};
 use crate::mission_v2::CompiledMission;
 use crate::patterns::{CompileInput, DEFAULT_MIN_CLEARANCE_M, MAX_BUILDINGS, in_range, point};
 use crate::pipeline;
@@ -38,9 +39,27 @@ fn parse<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, String> {
     serde_json::from_str(json).map_err(|e| format!("invalid input: {e}"))
 }
 
+/// `CompileInput` JSON, plus an optional `envelope_site` (`EnvelopeSite`): with
+/// it the output carries the default contingency envelope.
 pub fn compile_json(json: &str) -> Result<String, String> {
-    let input: CompileInput = parse(json)?;
-    let out = compile(&input)?;
+    let invalid = |e: serde_json::Error| format!("invalid input: {e}");
+    let mut value: serde_json::Value = parse(json)?;
+    let site = value
+        .as_object_mut()
+        .and_then(|o| o.remove("envelope_site"))
+        .map(EnvelopeSite::deserialize)
+        .transpose()
+        .map_err(invalid)?;
+    let input = CompileInput::deserialize(value).map_err(invalid)?;
+    let mut out = compile(&input)?;
+    if let Some(site) = site {
+        out.envelope = Some(default_envelope(
+            &out,
+            &site,
+            input.home,
+            input.limits.as_ref(),
+        )?);
+    }
     serde_json::to_string(&out).map_err(|e| e.to_string())
 }
 
