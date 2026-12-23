@@ -6,6 +6,7 @@
 use crate::camera::Camera;
 use crate::geo::LatLon;
 use crate::mission_v2::{CompiledMission, Gimbal};
+use crate::obstacles::Building;
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
 
@@ -196,6 +197,15 @@ pub struct CompileInput {
     /// Site limits for transit altitude and battery splitting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limits: Option<Limits>,
+    /// Site pack `buildings.json`, at most `MAX_BUILDINGS`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub buildings: Vec<Building>,
+    /// Site pack `surface.json`: top surface including canopy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub surface: Option<Terrain>,
+    /// Clearance to buildings and surface. Default: 5 m.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_clearance_m: Option<f64>,
 }
 
 /// The site constraints the pipeline needs; names follow `validate::Constraints`
@@ -250,6 +260,10 @@ impl Limits {
 
 /// `CompiledMission.waypoints` limit in `src/lib/schema/mission-v2.ts`.
 pub const MAX_WAYPOINTS: usize = 999;
+
+/// The site pack writer's cap (`sim/droneos_sim/world/buildings.py`).
+pub const MAX_BUILDINGS: usize = 20_000;
+pub(crate) const DEFAULT_MIN_CLEARANCE_M: f64 = 5.0;
 
 const fn default_max_waypoints() -> usize {
     MAX_WAYPOINTS

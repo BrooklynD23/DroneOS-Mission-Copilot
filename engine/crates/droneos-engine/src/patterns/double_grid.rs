@@ -68,7 +68,7 @@ impl DoubleGrid {
         passes.extend(second);
         let path: Vec<_> = grid_points(&xy, &passes, self.turnaround_m)?
             .into_iter()
-            .map(|p| (p, None))
+            .map(|p| (p, None, None))
             .collect();
         area_warnings(cells.max(cells2), self.turnaround_m, &mut warnings);
         let waypoints = Lift {

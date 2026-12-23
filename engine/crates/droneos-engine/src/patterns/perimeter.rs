@@ -73,21 +73,34 @@ impl Perimeter {
                 self.offset_m
             ));
         }
-        let side = if self.camera_inward {
-            "inward (left of travel)"
-        } else {
-            "outward (right of travel)"
+        // The loop is counterclockwise, so inward is left of travel.
+        let side = if self.camera_inward { -1.0 } else { 1.0 };
+        // unit normal to the right of leg `i`; `None` for a zero-length leg
+        let normal = |i: usize| {
+            let d = [path[i + 1][0] - path[i][0], path[i + 1][1] - path[i][1]];
+            let len = d[0].hypot(d[1]);
+            (len > 1e-9).then(|| [d[1] / len, -d[0] / len])
         };
-        warnings.push(format!(
-            "waypoints carry no yaw: point the camera {side}"
-        ));
+        let facing = |n: [f64; 2]| {
+            (n[0].hypot(n[1]) > 1e-9).then(|| route::compass([side * n[0], side * n[1]]))
+        };
+        // at a point, between the legs that meet there
+        let legs = path.len() - 1;
+        let at = |i: usize| {
+            let before = (0..legs).map(|k| (i + legs - 1 - k) % legs).find_map(normal);
+            let after = (0..legs).map(|k| (i + k) % legs).find_map(normal);
+            let (a, b) = (before?, after?);
+            facing([a[0] + b[0], a[1] + b[1]])
+        };
         let gimbal = self.gimbal.unwrap_or(Gimbal {
             pitch_deg: -45.0,
             mode: GimbalMode::Fixed,
         });
         let nodes: Vec<Node> = path
             .iter()
-            .map(|p| Node {
+            .enumerate()
+            .map(|(i, p)| Node {
+                yaw: at(i),
                 gimbal: Some(gimbal),
                 ..Node::new(*p, Action::Photo)
             })
@@ -108,7 +121,11 @@ impl Perimeter {
             meta: &meta,
             warnings,
         }
-        .build(&nodes, |leg, t| lerp(path[leg], path[leg + 1], t))
+        .build_with_yaw(
+            &nodes,
+            |leg, t| lerp(path[leg], path[leg + 1], t),
+            |leg, _| normal(leg).and_then(facing),
+        )
     }
 }
 

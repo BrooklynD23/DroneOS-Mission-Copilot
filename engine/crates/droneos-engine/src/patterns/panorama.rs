@@ -25,8 +25,8 @@ impl Panorama {
             .try_for_each(|p| in_range("pitch_steps", *p, -90.0, 30.0))
     }
 
-    /// The contract has no yaw field, so each shot is its own waypoint at the
-    /// same position: pitch step by pitch step, yaw `k * meta.yaw_step_deg`.
+    /// Each shot is its own waypoint at the same position: pitch step by pitch
+    /// step, `yaw_deg` = `k * meta.yaw_step_deg`.
     pub fn compile(
         &self,
         home: LatLon,
@@ -39,9 +39,6 @@ impl Panorama {
         if self.gimbal.is_some() {
             warnings.push("gimbal is ignored: pitch_steps sets the pitch".into());
         }
-        warnings.push(format!(
-            "waypoints carry no yaw: within each pitch step, turn {step} deg clockwise from north per shot"
-        ));
         let nodes: Vec<Node> = self
             .pitch_steps
             .iter()
@@ -53,7 +50,10 @@ impl Panorama {
                     }),
                     ..Node::new([0.0, 0.0], Action::Photo)
                 };
-                std::iter::repeat_n(node, self.yaw_steps as usize)
+                (0..self.yaw_steps).map(move |k| Node {
+                    yaw: Some(f64::from(k) * step),
+                    ..node
+                })
             })
             .collect();
         let meta = [

@@ -95,6 +95,43 @@ describe("server", () => {
     );
   });
 
+  it("warns when a route breaks obstacle and surface clearance", () => {
+    const base = input(orbit);
+    const { home } = base;
+    const d = 0.01;
+    const out = compile({
+      ...base,
+      buildings: [
+        {
+          id: "tower",
+          base_m: 400,
+          height_m: 500,
+          footprint: [
+            { lat: home.lat - d, lon: home.lon - d },
+            { lat: home.lat - d, lon: home.lon + d },
+            { lat: home.lat + d, lon: home.lon + d },
+            { lat: home.lat + d, lon: home.lon - d },
+          ],
+        },
+      ],
+      surface: { kind: "flat", elev_m: 900 },
+      min_clearance_m: 5,
+    });
+    for (const code of ["obstacle_clearance", "surface_clearance"]) {
+      expect(out.warnings).toContainEqual(
+        expect.stringContaining(`route breaks ${code} `),
+      );
+    }
+    expect(() => compile({ ...base, min_clearance_m: 0 })).toThrow(
+      /min_clearance_m/,
+    );
+  });
+
+  it("passes a camera yaw through where it is known", () => {
+    const out = compile(input(orbit));
+    expect(out.waypoints[0]?.yaw_deg).toBeGreaterThanOrEqual(0);
+  });
+
   it("validates a mission", () => {
     const out = validate({ mission, site: where });
     expect(out.violations.map((v) => v.code)).toContain("ceiling");

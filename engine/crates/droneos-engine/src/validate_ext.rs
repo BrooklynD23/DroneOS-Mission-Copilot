@@ -26,6 +26,7 @@
 
 use crate::geo::{Enu, LatLon, haversine_m};
 use crate::obstacles::{Building, PrismIndex, TakeOff, surface_breach};
+use crate::patterns::point;
 use crate::terrain::Terrain;
 use crate::validate::{CLIMB_OUT_GRADIENT, CLIMB_OUT_RISE_M, Mission};
 use serde::{Deserialize, Serialize};
@@ -52,6 +53,15 @@ pub enum ObstacleCode {
     SurfaceClearance,
 }
 
+impl ObstacleCode {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::ObstacleClearance => "obstacle_clearance",
+            Self::SurfaceClearance => "surface_clearance",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ObstacleViolation {
     pub code: ObstacleCode,
@@ -67,23 +77,62 @@ pub struct ObstacleViolation {
 
 /// Violations in leg order, buildings before surface within a leg.
 pub fn check_obstacles(input: &ObstacleInput) -> Result<Vec<ObstacleViolation>, String> {
-    let min = input.min_clearance_m;
-    if !(min.is_finite() && min > 0.0) {
+    check_site(
+        &input.buildings,
+        input.surface.as_ref(),
+        input.min_clearance_m,
+    )?;
+    input.terrain.check()?;
+    point("home", input.home)?;
+    for w in &input.mission.waypoints {
+        point("waypoint", LatLon::new(w.lat, w.lon))?;
+    }
+    Ok(legs(
+        &input.mission,
+        input.home,
+        &input.terrain,
+        &input.buildings,
+        input.surface.as_ref(),
+        input.min_clearance_m,
+    ))
+}
+
+/// The checks on the site data, which `pipeline` runs once for all flights.
+pub(crate) fn check_site(
+    buildings: &[Building],
+    surface: Option<&Terrain>,
+    min_clearance_m: f64,
+) -> Result<(), String> {
+    if !(min_clearance_m.is_finite() && min_clearance_m > 0.0) {
         return Err("min_clearance_m must be positive".into());
     }
-    input.terrain.check()?;
-    input.surface.as_ref().map_or(Ok(()), Terrain::check)?;
-    input.buildings.iter().try_for_each(Building::check)?;
-    if input.mission.waypoints.is_empty() {
-        return Ok(Vec::new());
+    surface.map_or(Ok(()), Terrain::check)?;
+    for b in buildings {
+        b.check()?;
+        for p in &b.footprint {
+            point("building footprint", *p)?;
+        }
     }
+    Ok(())
+}
 
-    let home = input.home;
-    let home_ground = input.terrain.elevation(home);
+/// `check_obstacles` on input already checked.
+pub(crate) fn legs(
+    mission: &Mission,
+    home: LatLon,
+    terrain: &Terrain,
+    buildings: &[Building],
+    surface: Option<&Terrain>,
+    min: f64,
+) -> Vec<ObstacleViolation> {
+    if mission.waypoints.is_empty() {
+        return Vec::new();
+    }
+    let home_ground = terrain.elevation(home);
     let enu = Enu::new(home);
-    let index = PrismIndex::new(&input.buildings, &enu);
+    let index = PrismIndex::new(buildings, &enu);
     let mut stops = vec![("home", home, home_ground)];
-    stops.extend(input.mission.waypoints.iter().map(|w| {
+    stops.extend(mission.waypoints.iter().map(|w| {
         let ll = LatLon::new(w.lat, w.lon);
         (w.id.as_str(), ll, home_ground + w.alt_m)
     }));
@@ -110,7 +159,7 @@ pub fn check_obstacles(input: &ObstacleInput) -> Result<Vec<ObstacleViolation>, 
                 ),
             });
         }
-        let Some(surface) = &input.surface else {
+        let Some(surface) = surface else {
             continue;
         };
         // the excuse reads a leg from home, so the landing leg is reversed
@@ -136,5 +185,5 @@ pub fn check_obstacles(input: &ObstacleInput) -> Result<Vec<ObstacleViolation>, 
             });
         }
     }
-    Ok(out)
+    out
 }

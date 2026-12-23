@@ -90,6 +90,11 @@
             "type": "number",
             "minimum": 0,
             "maximum": 60
+          },
+          "yaw_deg": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 360
           }
         },
         "required": [

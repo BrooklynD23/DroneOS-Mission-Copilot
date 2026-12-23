@@ -16,6 +16,8 @@ export const EngineWaypoint = z
     action: Waypoint.shape.action,
     gimbal: Gimbal.optional(),
     hold_s: Waypoint.shape.hold_s.optional(),
+    // Camera heading, degrees clockwise from north; absent when unknown.
+    yaw_deg: z.number().min(0).max(360).optional(),
   })
   .strict();
 export type EngineWaypoint = z.infer<typeof EngineWaypoint>;

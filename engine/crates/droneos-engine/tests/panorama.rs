@@ -74,10 +74,5 @@ fn one_point_with_a_photo_per_yaw_and_pitch_step() {
         assert_eq!(p.gimbal.unwrap().pitch_deg, [0.0, -30.0, -60.0][k / 12]);
     }
     assert_eq!(c.meta["yaw_step_deg"], 30.0);
-    // the contract has no yaw field: say so instead of implying it is encoded
-    assert!(
-        c.warnings.iter().any(|w| w.contains("yaw")),
-        "{:?}",
-        c.warnings
-    );
+    assert_eq!(c.waypoints[1].yaw_deg, Some(30.0));
 }

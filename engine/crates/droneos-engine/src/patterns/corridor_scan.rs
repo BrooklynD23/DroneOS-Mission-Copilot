@@ -296,6 +296,7 @@ pub(crate) fn fly(p: &FlyPath) -> Result<Flown, String> {
                 action: Action::None,
                 gimbal: p.gimbal,
                 hold_s: None,
+                yaw_deg: None,
             }
         })
         .collect();

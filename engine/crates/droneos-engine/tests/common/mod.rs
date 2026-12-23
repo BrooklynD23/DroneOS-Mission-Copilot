@@ -72,6 +72,9 @@ pub fn input(spec: MissionSpec, terrain: Terrain) -> CompileInput {
         terrain,
         max_waypoints: 999,
         limits: None,
+        buildings: vec![],
+        surface: None,
+        min_clearance_m: None,
     }
 }
 

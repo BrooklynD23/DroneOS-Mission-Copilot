@@ -42,6 +42,18 @@ export const Limits = z
   .strict();
 export type Limits = z.infer<typeof Limits>;
 
+/** One entry of a site pack's `buildings.json`. */
+export const Building = z
+  .object({
+    id: z.string().min(1),
+    // Not a `Ring`: real footprints can exceed its 100 vertices.
+    footprint: z.array(LatLon).min(3),
+    base_m: z.number(),
+    height_m: z.number().positive(),
+  })
+  .strict();
+export type Building = z.infer<typeof Building>;
+
 export const CompileInput = z
   .object({
     spec: MissionSpec,
@@ -49,6 +61,12 @@ export const CompileInput = z
     terrain: Terrain.optional(),
     max_waypoints: z.number().int().min(1).max(999).optional(),
     limits: Limits.optional(),
+    // A route closer than `min_clearance_m` (default 5) to a building or the
+    // surface gets a warning; it is not rerouted (transit climbs over terrain
+    // only). The whole input is capped at 8 MiB by the engine.
+    buildings: z.array(Building).max(20_000).optional(),
+    surface: Terrain.optional(),
+    min_clearance_m: z.number().min(0.1).max(100).optional(),
   })
   .strict();
 export type CompileInput = z.input<typeof CompileInput>;

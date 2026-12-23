@@ -2,6 +2,9 @@
 //! clearance, climb above home, cross level, and descend. Applied once per
 //! flight by `pipeline`, never by a pattern. Legs between waypoints are the
 //! compilers' business.
+//!
+//! Only bare-earth terrain is climbed over. Buildings and the canopy surface are
+//! not avoided; `pipeline` warns when a leg comes too close to them.
 
 use crate::geo::{LatLon, haversine_m};
 use crate::mission_v2::{Action, EngineWaypoint};
@@ -101,6 +104,7 @@ fn home_leg(
         action: Action::None,
         gimbal: None,
         hold_s: None,
+        yaw_deg: None,
     };
     let mut pts = vec![at(home)];
     if (alt - w.alt_rel_home_m).abs() > 0.01 {

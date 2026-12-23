@@ -1,6 +1,6 @@
 // Site packs under public/sites/<id>/ (PLAN-11 §5), written by sim/droneos_sim/world.
 import { z } from "zod";
-import { Terrain } from "./engine";
+import { Building, Terrain } from "./engine";
 import { LatLon, Ring } from "./geo";
 import { NoFlyZone, SiteId } from "./scenario";
 
@@ -55,15 +55,5 @@ export const SiteTerrain = Terrain.refine(
 );
 
 /** `buildings.json`. */
-export const SiteBuildings = z.array(
-  z
-    .object({
-      id: z.string().min(1),
-      // Not a `Ring`: real footprints can exceed its 100 vertices.
-      footprint: z.array(LatLon).min(3),
-      base_m: z.number(),
-      height_m: z.number().positive(),
-    })
-    .strict(),
-);
+export const SiteBuildings = z.array(Building);
 export type SiteBuildings = z.infer<typeof SiteBuildings>;

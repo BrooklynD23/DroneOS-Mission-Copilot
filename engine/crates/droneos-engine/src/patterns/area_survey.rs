@@ -175,6 +175,9 @@ pub(crate) fn pass_length_m(passes: &[Pass]) -> f64 {
         .sum()
 }
 
+/// Position, gimbal and camera heading.
+pub(crate) type PathPoint = ([f64; 2], Option<Gimbal>, Option<f64>);
+
 pub(crate) struct Lift<'a> {
     pub home: LatLon,
     pub terrain: &'a Terrain,
@@ -190,7 +193,7 @@ impl Lift<'_> {
     /// turns and links alike) is sampled every `terrain_step_m`.
     pub(crate) fn waypoints(
         &self,
-        path: &[([f64; 2], Option<Gimbal>)],
+        path: &[PathPoint],
         warnings: &mut Vec<String>,
     ) -> Result<Vec<EngineWaypoint>, String> {
         let follow = self.terrain_follow && !self.terrain.is_flat();
@@ -201,18 +204,19 @@ impl Lift<'_> {
             )
         };
         let mut pts = Vec::new();
-        for (i, &(b, gimbal)) in path.iter().enumerate() {
-            if let Some(&(a, _)) = i.checked_sub(1).and_then(|j| path.get(j))
+        for (i, &(b, gimbal, yaw)) in path.iter().enumerate() {
+            if let Some(&(a, ..)) = i.checked_sub(1).and_then(|j| path.get(j))
                 && follow
             {
                 let len = (b[0] - a[0]).hypot(b[1] - a[1]);
                 let steps = (len / self.terrain_step_m).ceil().max(1.0) as usize;
                 pts.extend((1..steps).map(|s| {
                     let t = s as f64 / steps as f64;
-                    ([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], gimbal)
+                    let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+                    (p, gimbal, yaw)
                 }));
             }
-            pts.push((b, gimbal));
+            pts.push((b, gimbal, yaw));
             if pts.len() > self.max_waypoints {
                 return Err(over());
             }
@@ -222,7 +226,7 @@ impl Lift<'_> {
         let waypoints: Vec<EngineWaypoint> = pts
             .into_iter()
             .enumerate()
-            .map(|(i, (p, gimbal))| {
+            .map(|(i, (p, gimbal, yaw_deg))| {
                 let ll = self.enu.to_ll(p);
                 let ground = self.terrain.elevation(ll);
                 let amsl = if follow { ground } else { home_ground } + self.agl;
@@ -236,6 +240,7 @@ impl Lift<'_> {
                     action: Action::None,
                     gimbal,
                     hold_s: None,
+                    yaw_deg,
                 }
             })
             .collect();
@@ -323,7 +328,7 @@ fn compile_area_survey(
     let (passes, cells) = grid_passes(&xy, heading, spacing, max_waypoints)?;
     let path: Vec<_> = grid_points(&xy, &passes, s.turnaround_m)?
         .into_iter()
-        .map(|p| (p, None))
+        .map(|p| (p, None, None))
         .collect();
     area_warnings(cells, s.turnaround_m, &mut warnings);
     let waypoints = Lift {

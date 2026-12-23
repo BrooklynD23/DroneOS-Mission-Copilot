@@ -55,6 +55,9 @@ pub struct EngineWaypoint {
     pub gimbal: Option<Gimbal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hold_s: Option<f64>,
+    /// Camera heading, degrees clockwise from north (0..360). `None`: unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yaw_deg: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

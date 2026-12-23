@@ -107,7 +107,7 @@ impl Oblique {
             path.extend(
                 grid_points(&moved, &grid, self.turnaround_m)?
                     .into_iter()
-                    .map(|p| (p, Some(gimbal))),
+                    .map(|p| (p, Some(gimbal), look)),
             );
             passes += grid.len();
             length += pass_length_m(&grid);
@@ -120,10 +120,6 @@ impl Oblique {
         warnings.push(format!(
             "oblique camera positions reach up to {shift:.0} m beyond the area"
         ));
-        warnings.push(
-            "waypoints carry no camera yaw: point the camera along each grid's look_*_yaw_deg"
-                .into(),
-        );
         let lift = Lift {
             home,
             terrain,

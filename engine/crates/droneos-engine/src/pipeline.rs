@@ -5,9 +5,10 @@
 use crate::geo::LatLon;
 use crate::mission_v2::{CompiledMission, Flight, to_validator_mission};
 use crate::modifiers::split::{Split, SplitContext, split_by_battery};
-use crate::patterns::{CompileInput, Limits};
+use crate::patterns::{CompileInput, DEFAULT_MIN_CLEARANCE_M, Limits, MAX_BUILDINGS, in_range};
 use crate::transit::{TransitContext, add_transit};
 use crate::validate::{AglLimits, Constraints, Site, validate};
+use crate::validate_ext::{check_site, legs};
 use std::collections::BTreeMap;
 
 const DEFAULT_MAX_AGL_M: f64 = 120.0;
@@ -17,6 +18,10 @@ pub(crate) fn finish(
     route: CompiledMission,
 ) -> Result<CompiledMission, String> {
     input.terrain.check()?;
+    let clearance = input.min_clearance_m.unwrap_or(DEFAULT_MIN_CLEARANCE_M);
+    in_range("min_clearance_m", clearance, 0.1, 100.0)?;
+    in_range("buildings length", input.buildings.len(), 0, MAX_BUILDINGS)?;
+    check_site(&input.buildings, input.surface.as_ref(), clearance)?;
     let limits = input.limits.unwrap_or_default();
     limits.check()?;
     let ctx = transit_context(input, limits, &route);
@@ -46,7 +51,7 @@ pub(crate) fn finish(
         },
     };
     let mut route = assemble(route, split, &ctx, input.max_waypoints)?;
-    let found = violations(&route, &ctx, &limits, input.spec.speed_mps());
+    let found = violations(&route, input, &ctx, &limits, clearance);
     route.warnings.extend(found);
     Ok(route)
 }
@@ -55,10 +60,12 @@ pub(crate) fn finish(
 /// (the transit defaults where it gave none). Routes are not changed.
 fn violations(
     route: &CompiledMission,
+    input: &CompileInput,
     ctx: &TransitContext,
     limits: &Limits,
-    speed_mps: f64,
+    clearance: f64,
 ) -> Vec<String> {
+    let speed_mps = input.spec.speed_mps();
     let mut site = open_site(ctx.home);
     let c = &mut site.constraints;
     c.ceiling_m = limits.ceiling_m.unwrap_or(c.ceiling_m);
@@ -73,17 +80,34 @@ fn violations(
     let flights = route.flight_slices();
     for (i, flight) in flights.iter().enumerate() {
         let mission = to_validator_mission(flight, speed_mps);
-        for v in validate(&mission, &site, Some((ctx.terrain, ctx.agl))).violations {
+        let mut add = |code: &'static str, detail: String| {
             let first = || match flights.len() {
-                1 => v.detail.clone(),
-                _ => format!("flight {}: {}", i + 1, v.detail),
+                1 => detail,
+                _ => format!("flight {}: {detail}", i + 1),
             };
-            found.entry(v.code).or_insert_with(|| (0, first())).0 += 1;
+            found.entry(code).or_insert_with(|| (0, first())).0 += 1;
+        };
+        for v in validate(&mission, &site, Some((ctx.terrain, ctx.agl))).violations {
+            add(v.code.name(), v.detail);
+        }
+        if input.buildings.is_empty() && input.surface.is_none() {
+            continue;
+        }
+        // ponytail: the building index is rebuilt per flight
+        for v in legs(
+            &mission,
+            ctx.home,
+            ctx.terrain,
+            &input.buildings,
+            input.surface.as_ref(),
+            clearance,
+        ) {
+            add(v.code.name(), v.detail);
         }
     }
     found
         .into_iter()
-        .map(|(code, (n, first))| format!("route breaks {} ({n}x), first: {first}", code.name()))
+        .map(|(code, (n, first))| format!("route breaks {code} ({n}x), first: {first}"))
         .collect()
 }
 
@@ -223,6 +247,7 @@ mod tests {
                     action: Action::Photo,
                     gimbal: None,
                     hold_s: None,
+                    yaw_deg: None,
                 }
             })
             .collect();

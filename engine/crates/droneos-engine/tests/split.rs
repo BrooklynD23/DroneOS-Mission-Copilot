@@ -167,6 +167,7 @@ fn line(east: &[f64], alt: f64) -> Vec<EngineWaypoint> {
                 action: Action::Photo,
                 gimbal: None,
                 hold_s: None,
+                yaw_deg: None,
             }
         })
         .collect()

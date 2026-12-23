@@ -54,6 +54,9 @@ fn run(s: AreaSurvey, terrain: Terrain) -> CompiledMission {
         terrain,
         max_waypoints: 999,
         limits: None,
+        buildings: vec![],
+        surface: None,
+        min_clearance_m: None,
     })
     .expect("compiles")
 }
@@ -295,6 +298,9 @@ fn concave_area_warns_and_rejects_bad_specs() {
         terrain: Terrain::default(),
         max_waypoints: 999,
         limits: None,
+        buildings: vec![],
+        surface: None,
+        min_clearance_m: None,
     });
     assert!(e.unwrap_err().contains("overlaps"));
     bad.front_overlap = 0.7;
@@ -305,6 +311,9 @@ fn concave_area_warns_and_rejects_bad_specs() {
         terrain: Terrain::default(),
         max_waypoints: 999,
         limits: None,
+        buildings: vec![],
+        surface: None,
+        min_clearance_m: None,
     });
     assert!(e.unwrap_err().contains("above ground"));
 }
@@ -454,6 +463,9 @@ fn degenerate_area_is_an_error_not_an_empty_route() {
         terrain: Terrain::default(),
         max_waypoints: 999,
         limits: None,
+        buildings: vec![],
+        surface: None,
+        min_clearance_m: None,
     })
     .unwrap_err();
     assert!(e.contains("no waypoints"), "{e}");
@@ -470,6 +482,9 @@ fn max_waypoints_is_capped_at_the_compiled_mission_limit() {
             terrain: Terrain::default(),
             max_waypoints,
             limits: None,
+            buildings: vec![],
+            surface: None,
+            min_clearance_m: None,
         });
         match r {
             Ok(_) => assert!(ok, "{max_waypoints} accepted"),

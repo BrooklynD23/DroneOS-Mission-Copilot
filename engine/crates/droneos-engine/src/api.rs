@@ -11,8 +11,9 @@ use crate::terrain::Terrain;
 use crate::validate::{AglLimits, Mission, Site, ValidationResult, validate};
 use serde::Deserialize;
 
-/// Input size cap, mirroring the API's body cap (a DEM crop dominates).
-pub const MAX_INPUT_BYTES: usize = 4 * 1024 * 1024;
+/// Input size cap: room for a site pack's `terrain.json` and `surface.json`
+/// (2 MB each, capped by the pack writer) plus about 4 MB of buildings.
+pub const MAX_INPUT_BYTES: usize = 8 * 1024 * 1024;
 
 pub fn compile(input: &CompileInput) -> Result<CompiledMission, String> {
     point("home", input.home)?;

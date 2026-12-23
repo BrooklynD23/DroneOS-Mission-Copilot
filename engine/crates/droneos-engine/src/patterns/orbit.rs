@@ -42,8 +42,10 @@ impl Orbit {
             let b = start + step * k;
             [self.radius_m * b.sin(), self.radius_m * b.cos()]
         };
+        let inward = |p: [f64; 2]| Some(route::compass([-p[0], -p[1]]));
         let nodes: Vec<route::Node> = (0..=n)
             .map(|k| route::Node {
+                yaw: inward(on_circle(k as f64)),
                 aim: Some([0.0, 0.0]),
                 gimbal: self.gimbal,
                 ..route::Node::new(on_circle(k as f64), Action::Photo)
@@ -68,7 +70,11 @@ impl Orbit {
             warnings: route::ignored(self.trigger, self.modifiers),
         }
         // legs are sampled along the arc, so terrain points stay on the radius
-        .build(&nodes, |leg, t| on_circle(leg as f64 + t))
+        .build_with_yaw(
+            &nodes,
+            |leg, t| on_circle(leg as f64 + t),
+            |leg, t| inward(on_circle(leg as f64 + t)),
+        )
     }
 }
 
@@ -101,6 +107,8 @@ pub(crate) mod route {
         pub gimbal: Option<Gimbal>,
         /// Ground point the camera pitches at; an explicit `gimbal` wins.
         pub aim: Option<[f64; 2]>,
+        /// Camera heading here, degrees clockwise from north.
+        pub yaw: Option<f64>,
     }
 
     impl Node {
@@ -111,8 +119,16 @@ pub(crate) mod route {
                 hold_s: None,
                 gimbal: None,
                 aim: None,
+                yaw: None,
             }
         }
+    }
+
+    /// Compass bearing of the vector `(east, north)`, 0..360.
+    pub(crate) fn compass(d: [f64; 2]) -> f64 {
+        let deg = d[0].atan2(d[1]).to_degrees().rem_euclid(360.0);
+        // rounding can leave -0.0 or a hair under 360
+        if deg >= 360.0 - 1e-9 { 0.0 } else { deg + 0.0 }
     }
 
     pub(crate) fn lerp(a: [f64; 2], b: [f64; 2], t: f64) -> [f64; 2] {
@@ -238,6 +254,7 @@ pub(crate) mod route {
                 action: node.action,
                 gimbal,
                 hold_s: node.hold_s,
+                yaw_deg: node.yaw,
             }
         }
 
@@ -259,6 +276,7 @@ pub(crate) mod route {
             out: &mut Vec<EngineWaypoint>,
             agl: f64,
             curve: &impl Fn(f64) -> [f64; 2],
+            yaw: &impl Fn(f64) -> Option<f64>,
             (t0, t1): (f64, f64),
         ) -> Result<(), String> {
             let (a, b) = (self.enu.to_ll(curve(t0)), self.enu.to_ll(curve(t1)));
@@ -268,24 +286,38 @@ pub(crate) mod route {
                 return Ok(());
             }
             let tm = (t0 + t1) / 2.0;
-            self.refine(out, agl, curve, (t0, tm))?;
-            let mid = Node::new(curve(tm), Action::None);
+            self.refine(out, agl, curve, yaw, (t0, tm))?;
+            let mid = Node {
+                yaw: yaw(tm),
+                ..Node::new(curve(tm), Action::None)
+            };
             self.push(out, self.waypoint(Level::Above(agl), &mid))?;
-            self.refine(out, agl, curve, (tm, t1))
+            self.refine(out, agl, curve, yaw, (tm, t1))
         }
 
         /// `curve(leg, t)` is the path from `nodes[leg]` (t = 0) to the next (t = 1).
         pub fn build(
+            self,
+            nodes: &[Node],
+            curve: impl Fn(usize, f64) -> [f64; 2],
+        ) -> Result<CompiledMission, String> {
+            self.build_with_yaw(nodes, curve, |_, _| None)
+        }
+
+        /// `build`, with `yaw(leg, t)` heading the terrain samples along a leg.
+        pub fn build_with_yaw(
             mut self,
             nodes: &[Node],
             curve: impl Fn(usize, f64) -> [f64; 2],
+            yaw: impl Fn(usize, f64) -> Option<f64>,
         ) -> Result<CompiledMission, String> {
             self.terrain.check()?;
             let level = self.level()?;
             let mut out = Vec::new();
             for (i, node) in nodes.iter().enumerate() {
                 if let (Level::Above(agl), Some(leg)) = (level, i.checked_sub(1)) {
-                    self.refine(&mut out, agl, &|t| curve(leg, t), (0.0, 1.0))?;
+                    let (at, facing) = (|t| curve(leg, t), |t| yaw(leg, t));
+                    self.refine(&mut out, agl, &at, &facing, (0.0, 1.0))?;
                 }
                 self.push(&mut out, self.waypoint(level, node))?;
             }
