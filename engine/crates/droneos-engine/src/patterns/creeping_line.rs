@@ -2,7 +2,10 @@
 
 use crate::geo::LatLon;
 use crate::mission_v2::CompiledMission;
-use crate::patterns::{ring, search_m, not_implemented};
+use crate::patterns::area_survey::frame;
+use crate::patterns::orbit::route::{self, Route};
+use crate::patterns::parallel_track::fly_tracks;
+use crate::patterns::{ring, search_m};
 use crate::terrain::Terrain;
 
 pattern_params! {
@@ -20,12 +23,33 @@ impl CreepingLine {
         search_m("track_spacing_m", self.track_spacing_m)
     }
 
+    /// The major axis is the longest edge. `along_major_axis` is the direction the
+    /// pattern creeps in, so its tracks cross that axis; otherwise they follow it.
     pub fn compile(
         &self,
-        _home: LatLon,
-        _terrain: &Terrain,
-        _max_waypoints: usize,
+        home: LatLon,
+        terrain: &Terrain,
+        max_waypoints: usize,
     ) -> Result<CompiledMission, String> {
-        Err(not_implemented("creeping_line"))
+        self.check()?;
+        let (enu, xy, axis) = frame(&self.area, None);
+        let bearing = if self.along_major_axis {
+            axis + 90.0
+        } else {
+            axis
+        };
+        let route = Route {
+            pattern: "creeping_line",
+            altitude: self.altitude,
+            camera: self.camera,
+            terrain_follow: self.terrain_follow,
+            home,
+            terrain,
+            max_waypoints,
+            enu,
+            meta: &[],
+            warnings: route::ignored(self.trigger, self.modifiers),
+        };
+        fly_tracks(route, &xy, bearing, self.track_spacing_m, self.gimbal)
     }
 }

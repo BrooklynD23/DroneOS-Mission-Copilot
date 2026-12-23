@@ -1,8 +1,10 @@
 //! `sector_search`: search pattern of sectors through a datum.
 
-use crate::geo::LatLon;
+use crate::geo::{Enu, LatLon};
 use crate::mission_v2::CompiledMission;
-use crate::patterns::{point, search_m, not_implemented};
+use crate::patterns::expanding_square::fly;
+use crate::patterns::orbit::route::{self, Route};
+use crate::patterns::{point, search_m};
 use crate::terrain::Terrain;
 
 pattern_params! {
@@ -24,12 +26,47 @@ impl SectorSearch {
         Ok(())
     }
 
+    /// IAMSAR sector search: triangles of side `radius_m` with 120 degree turns to
+    /// starboard, each returning to the datum, the next starting straight on. Six
+    /// sectors repeat the three, turned 60 degrees, to fill the gaps.
+    // ponytail: the first leg is always north; the spec has no drift heading.
     pub fn compile(
         &self,
-        _home: LatLon,
-        _terrain: &Terrain,
-        _max_waypoints: usize,
+        home: LatLon,
+        terrain: &Terrain,
+        max_waypoints: usize,
     ) -> Result<CompiledMission, String> {
-        Err(not_implemented("sector_search"))
+        self.check()?;
+        let mut at = [0.0, 0.0];
+        let mut path = vec![at];
+        for sector in 0..u32::from(self.sectors) {
+            let first = 240 * (sector % 3) + 60 * (sector / 3);
+            for (leg, turn) in [0, 120, 240].into_iter().enumerate() {
+                let b = f64::from((first + turn) % 360).to_radians();
+                at = if leg == 2 {
+                    [0.0, 0.0] // exact, so rounding does not accumulate
+                } else {
+                    [at[0] + self.radius_m * b.sin(), at[1] + self.radius_m * b.cos()]
+                };
+                path.push(at);
+            }
+        }
+        let meta = [
+            ("radius_m", self.radius_m),
+            ("sectors", f64::from(self.sectors)),
+        ];
+        let route = Route {
+            pattern: "sector_search",
+            altitude: self.altitude,
+            camera: self.camera,
+            terrain_follow: self.terrain_follow,
+            home,
+            terrain,
+            max_waypoints,
+            enu: Enu::new(self.datum),
+            meta: &meta,
+            warnings: route::ignored(self.trigger, self.modifiers),
+        };
+        fly(route, &path, self.gimbal)
     }
 }
