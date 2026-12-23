@@ -1,0 +1,18 @@
+[package]
+name = "droneos-swarm"
+description = "DroneOS swarm environment (TIER A SIM): coverage partition and CBBA-lite reassignment over droneos-harness. Simulation only."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+droneos-engine = { path = "../droneos-engine", default-features = false }
+droneos-harness = { path = "../droneos-harness" }
+droneos-metrics = { path = "../droneos-metrics" }
+droneos-onboard = { path = "../droneos-onboard" }
+droneos-sim = { path = "../droneos-sim" }
+rayon = "=1.12.0"
+serde.workspace = true
+serde_json.workspace = true

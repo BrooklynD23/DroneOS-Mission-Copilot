@@ -162,6 +162,8 @@ pub struct Env {
     agl_read: f64,
     link_age_s: f64,
     end: Option<&'static str>,
+    /// True positions of the last `step`, one per sim tick, with "airborne".
+    trace: Vec<([f64; 3], bool)>,
 }
 
 const KINDS: [&str; 5] = ["fence", "no_fly", "agl_low", "agl_high", "battery"];
@@ -266,7 +268,19 @@ impl Env {
             agl_read: first.alt_agl_m,
             link_age_s: 0.0,
             end: None,
+            trace: Vec::new(),
         })
+    }
+
+    /// Which route waypoints the true position has passed.
+    pub fn reached(&self) -> &[bool] {
+        &self.reached
+    }
+
+    /// True positions (ENU metres about `home`, up above home ground) during the
+    /// last `step`. Evaluation only; the onboard runtime never sees them.
+    pub fn trace(&self) -> &[([f64; 3], bool)] {
+        &self.trace
     }
 
     pub fn done(&self) -> bool {
@@ -423,6 +437,7 @@ impl Env {
         let ll = self.enu.to_ll([pos[0], pos[1]]);
         let agl = self.true_agl();
         let airborne = agl > AIRBORNE_M;
+        self.trace.push((pos, airborne));
         let landing = self.autopilot.descending();
         for (w, reached) in self.scn.route.iter().zip(&mut self.reached) {
             let at = self.enu.to_xy(LatLon::new(w.lat, w.lon));
@@ -488,6 +503,7 @@ impl Env {
     pub fn step(&mut self, proposal: Option<[f64; 3]>) -> StepOut {
         let before = self.coverage();
         let mut accepted = false;
+        self.trace.clear();
         for _ in 0..CONTROL_PER_STEP {
             if self.end.is_some() {
                 break;
