@@ -5,12 +5,13 @@
   border-radius: var(--radius);
   background: var(--panel);
 }
-.wp {
+.waypoint,
+.violation {
   display: grid;
   place-items: center;
-  width: 24px;
+  min-width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 12px;
   border: 2px solid var(--focus);
   background: var(--bg);
   color: var(--fg);
@@ -18,9 +19,29 @@
     600 11px / 1 system-ui,
     sans-serif;
 }
-.bad {
+.violation {
+  padding: 0 4px;
   border-color: var(--bad);
   color: var(--bad);
+}
+.home {
+  font-size: 20px;
+  line-height: 24px;
+}
+.nofly,
+.poi {
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font:
+    600 11px / 1.2 system-ui,
+    sans-serif;
+}
+.poi {
+  padding: 0 3px;
+  color: #e3b341;
 }
 .drone {
   font-size: 22px;

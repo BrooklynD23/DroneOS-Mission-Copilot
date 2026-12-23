@@ -115,4 +115,4 @@ Versions, licences and release dates from the PyPI JSON API, checked 2026-12-23.
 
 1. Read the Copernicus licence text; check the July 2026 change against AWS access.
 2. Confirm `NAV_DLL_ACT` / `COM_DL_LOSS_T` defaults for v1.18.
-3. Pin MapLibre draw tooling in WAVE-12 (Geoman has a MapLibre build; version UNVERIFIED).
+3. Pin MapLibre draw tooling in WAVE-12 (Geoman has a MapLibre build; version UNVERIFIED). **Pinned 2026-12-23 (T12.1):** `terra-draw 1.41.0` + `terra-draw-maplibre-gl-adapter 1.5.0` (both MIT, npm registry). Geoman for MapLibre was not evaluated.

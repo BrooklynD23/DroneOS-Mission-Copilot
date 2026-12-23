@@ -1,0 +1,129 @@
+import { InstancedMesh, Mesh, Sprite, Texture } from "three";
+import { describe, expect, it, vi } from "vitest";
+import type { LoadedSite } from "../sites";
+import { HOME, RAMP } from "./fixtures.test-util";
+import {
+  attributionLines,
+  buildObjects,
+  describeScene,
+  disposeObjects,
+  placeDrones,
+  poseAttribute,
+} from "./scene";
+
+const geofence = [
+  { lat: 47, lon: 8 },
+  { lat: 47, lon: 8.002 },
+  { lat: 47.002, lon: 8.002 },
+];
+const layer = {
+  id: "topo",
+  kind: "scanned_topo" as const,
+  file: "display/topo.jpg",
+  bounds: { south: 47, west: 8, north: 47.002, east: 8.002 },
+  attribution: "USGS topo",
+};
+const site: LoadedSite = {
+  site: {
+    id: "s",
+    title: "S",
+    home: HOME,
+    geofence,
+    no_fly: [],
+    ceiling_m: 120,
+    agl_band_m: [5, 120],
+    attribution: ["terrain source"],
+    display: [layer],
+  },
+  terrain: RAMP,
+  buildings: [{ id: "b", footprint: geofence, base_m: 100, height_m: 5 }],
+  surface: { ...RAMP, heights_m: new Array(9).fill(130) },
+};
+const input = {
+  home: HOME,
+  geofence,
+  noFly: [{ id: "n", name: "N", ring: geofence }],
+  area: geofence,
+  waypoints: [
+    { id: "w1", lat: 47, lon: 8, alt_m: 30 },
+    { id: "w2", lat: 47, lon: 8.001, alt_m: 30 },
+  ],
+  violations: [{ code: "ceiling" as const, waypoint_id: "w1", detail: "d" }],
+};
+
+describe("describeScene", () => {
+  it("builds every layer from a site pack", () => {
+    const d = describeScene({ ...input, site, layerId: "topo" });
+    expect(d.terrain.positions).toHaveLength(27);
+    expect(d.buildings.indices.length).toBeGreaterThan(0);
+    expect(d.canopy?.indices.length).toBeGreaterThan(0);
+    expect(d.drape?.url).toBe("/sites/s/display/topo.jpg");
+    expect(d.outlines.map((o) => o.kind)).toEqual(["fence", "nofly", "area"]);
+    expect(d.route.markers).toHaveLength(2);
+  });
+  it("falls back to flat ground over the geofence without a pack", () => {
+    const d = describeScene({ ...input, site: null });
+    expect(d.terrain.positions).toHaveLength(12);
+    expect(d.drape).toBeNull();
+    expect(d.canopy).toBeNull();
+    expect(d.buildings.indices).toHaveLength(0);
+  });
+});
+
+describe("attributionLines", () => {
+  it("adds the shown layer's line", () => {
+    expect(attributionLines(site, "topo")).toEqual([
+      "terrain source",
+      "USGS topo",
+    ]);
+    expect(attributionLines(site)).toEqual(["terrain source"]);
+    expect(attributionLines(null)).toEqual([]);
+  });
+});
+
+describe("buildObjects", () => {
+  it("creates named objects, labels bad markers, and disposes", () => {
+    const makeLabel = vi.fn(() => new Sprite());
+    const loadTexture = vi.fn(() => new Texture());
+    const g = buildObjects(describeScene({ ...input, site, layerId: "topo" }), {
+      makeLabel,
+      loadTexture,
+    });
+    for (const name of ["terrain", "drape", "canopy", "buildings", "ribbon"]) {
+      expect(g.getObjectByName(name)).toBeInstanceOf(Mesh);
+    }
+    expect(g.getObjectByName("markers")).toBeInstanceOf(InstancedMesh);
+    expect(makeLabel).toHaveBeenCalledWith("w1: ceiling", expect.any(String));
+    expect(loadTexture).toHaveBeenCalledWith("/sites/s/display/topo.jpg");
+    const terrain = g.getObjectByName("terrain") as Mesh;
+    const spy = vi.spyOn(terrain.geometry, "dispose");
+    disposeObjects(g);
+    expect(spy).toHaveBeenCalled();
+  });
+  it("skips empty layers", () => {
+    const g = buildObjects(
+      describeScene({ ...input, site: null, waypoints: [] }),
+    );
+    expect(g.getObjectByName("markers")).toBeUndefined();
+    expect(g.getObjectByName("buildings")).toBeUndefined();
+  });
+});
+
+describe("drones", () => {
+  const pose = (id: string, x: number) => ({
+    id,
+    position: [x, 2, 3] as [number, number, number],
+    heading: 1,
+  });
+  it("adds, moves and removes one mesh per drone", () => {
+    const g = buildObjects(describeScene({ ...input, site: null }));
+    placeDrones(g, [pose("a", 1), pose("b", 5)]);
+    placeDrones(g, [pose("a", 9)]);
+    expect(g.getObjectByName("drone:a")?.position.x).toBe(9);
+    expect(g.getObjectByName("drone:a")?.rotation.z).toBe(1);
+    expect(g.getObjectByName("drone:b")).toBeUndefined();
+  });
+  it("exposes positions as a string for e2e", () => {
+    expect(poseAttribute([pose("a", 1.26)])).toBe("a:1.3,2.0,3.0");
+  });
+});

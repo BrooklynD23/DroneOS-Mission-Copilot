@@ -1,0 +1,229 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  CanvasTexture,
+  Color,
+  PerspectiveCamera,
+  Scene,
+  Sprite,
+  SpriteMaterial,
+  TextureLoader,
+} from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { WebGPURenderer } from "three/webgpu";
+import { viewFor } from "../lib/view3d/camera";
+import { type Drone, dronePoses } from "../lib/view3d/route";
+import {
+  attributionLines,
+  buildObjects,
+  describeScene,
+  disposeObjects,
+  placeDrones,
+  poseAttribute,
+  type SceneInput,
+} from "../lib/view3d/scene";
+import { TOKENS } from "../lib/view3d/tokens";
+import styles from "./Mission3D.module.css";
+
+export type Mission3DProps = Omit<SceneInput, "layerId"> & {
+  /** Replay tracks, one per drone; empty without a replay. */
+  drones: readonly Drone[];
+  /** Replay time, seconds. */
+  t: number;
+};
+
+// Text drawn to a canvas; constant size on screen.
+function makeLabel(text: string, color: string): Sprite {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 64;
+  const g = canvas.getContext("2d");
+  if (g) {
+    g.font = "600 32px system-ui, sans-serif";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.lineWidth = 6;
+    g.strokeStyle = TOKENS.bg;
+    g.strokeText(text, 256, 32);
+    g.fillStyle = color;
+    g.fillText(text, 256, 32);
+  }
+  const sprite = new Sprite(
+    new SpriteMaterial({
+      map: new CanvasTexture(canvas),
+      depthTest: false,
+      sizeAttenuation: false,
+    }),
+  );
+  sprite.scale.set(0.4, 0.05, 1);
+  return sprite;
+}
+
+type Stage = {
+  scene: Scene;
+  camera: PerspectiveCamera;
+  controls: OrbitControls;
+};
+
+export function Mission3D(props: Mission3DProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [layerId, setLayerId] = useState<string | undefined>();
+  const [group, setGroup] = useState<ReturnType<typeof buildObjects> | null>(
+    null,
+  );
+  const framed = useRef("");
+  const { site, home, geofence, noFly, area, waypoints, violations } = props;
+
+  // Renderer lifecycle. WebGPURenderer falls back to WebGL 2 by itself.
+  useEffect(() => {
+    const el = host.current;
+    if (!el) return;
+    let cancelled = false;
+    let cleanup = () => {};
+    (async () => {
+      const renderer = new WebGPURenderer({ antialias: true });
+      await renderer.init();
+      if (cancelled) return renderer.dispose();
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      el.append(renderer.domElement);
+      const scene = new Scene();
+      scene.background = new Color(TOKENS.bg);
+      const camera = new PerspectiveCamera(50, 1, 1, 10_000);
+      camera.up.set(0, 0, 1); // before the controls: they read it once
+      const controls = new OrbitControls(camera, renderer.domElement);
+      const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const applyMotion = () => {
+        controls.enableDamping = !motion.matches;
+      };
+      applyMotion();
+      motion.addEventListener("change", applyMotion);
+      const resize = new ResizeObserver(() => {
+        const { clientWidth: w, clientHeight: h } = el;
+        if (!w || !h) return;
+        renderer.setSize(w, h, false);
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      });
+      resize.observe(el);
+      renderer.setAnimationLoop(() => {
+        controls.update();
+        renderer.render(scene, camera);
+      });
+      cleanup = () => {
+        renderer.setAnimationLoop(null);
+        resize.disconnect();
+        motion.removeEventListener("change", applyMotion);
+        controls.dispose();
+        renderer.dispose();
+        renderer.domElement.remove();
+      };
+      setStage({ scene, camera, controls });
+    })().catch((e) => {
+      console.error("Mission3D init failed", e);
+      setFailed(true);
+    });
+    return () => {
+      cancelled = true;
+      cleanup();
+      framed.current = "";
+      setStage(null);
+    };
+  }, []);
+
+  const data = useMemo(
+    () =>
+      describeScene({
+        site,
+        home,
+        geofence,
+        noFly,
+        area,
+        waypoints,
+        violations,
+        layerId,
+      }),
+    [site, home, geofence, noFly, area, waypoints, violations, layerId],
+  );
+
+  useEffect(() => {
+    if (!stage) return;
+    const loader = new TextureLoader();
+    const next = buildObjects(data, {
+      makeLabel,
+      loadTexture: (url) => loader.load(url),
+    });
+    stage.scene.add(next);
+    setGroup(next);
+    // Frame the site once; later edits keep the operator's viewpoint.
+    const key = `${site?.site.id}:${home.lat},${home.lon}`;
+    if (framed.current !== key) {
+      framed.current = key;
+      const view = viewFor(data.terrain.positions);
+      stage.camera.position.set(...view.position);
+      stage.camera.near = view.near;
+      stage.camera.far = view.far;
+      stage.camera.updateProjectionMatrix();
+      stage.controls.target.set(...view.target);
+    }
+    return () => {
+      stage.scene.remove(next);
+      disposeObjects(next);
+    };
+  }, [stage, data, site, home]);
+
+  const poses = dronePoses(props.drones, props.t, data.frame);
+  useEffect(() => {
+    if (group) placeDrones(group, poses);
+  });
+
+  const layers = site?.site.display ?? [];
+  const attribution = attributionLines(site, layerId);
+  const bad = data.route.markers.filter((m) => m.bad);
+
+  return (
+    <section
+      className={styles.view}
+      aria-label="3D preview"
+      data-testid="mission-3d"
+      data-ready={group !== null}
+      data-drones={poseAttribute(poses)}
+    >
+      <div ref={host} className={styles.canvas} />
+      <p className={styles.badge}>3D PREVIEW</p>
+      {failed && (
+        <p className={styles.error} role="alert">
+          ✖ 3D view is not available in this browser. Use the 2D map.
+        </p>
+      )}
+      {layers.length > 0 && (
+        <fieldset className={styles.layers}>
+          <legend>Map layer</legend>
+          {[undefined, ...layers].map((l) => (
+            <label key={l?.id ?? ""}>
+              <input
+                type="radio"
+                name="mission-3d-layer"
+                checked={layerId === l?.id}
+                onChange={() => setLayerId(l?.id)}
+              />
+              {l ? l.kind.replace("_", " ") : "none"}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {bad.length > 0 && (
+        <ul className={styles.violations}>
+          {bad.map((m) => (
+            <li key={m.id}>⚠ {m.label}</li>
+          ))}
+        </ul>
+      )}
+      {attribution.length > 0 && (
+        <p className={styles.attribution}>{attribution.join(" · ")}</p>
+      )}
+    </section>
+  );
+}

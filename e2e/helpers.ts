@@ -9,7 +9,13 @@ const PNG = Buffer.from(
 /** Serve a 1x1 PNG for every map tile: offline, deterministic, no OSM load. */
 export async function blockTiles(page: Page): Promise<void> {
   const fulfill = (route: { fulfill: (o: object) => Promise<void> }) =>
-    route.fulfill({ status: 200, contentType: "image/png", body: PNG });
+    route.fulfill({
+      status: 200,
+      contentType: "image/png",
+      // MapLibre fetches tiles, so the stub needs CORS like a real tile host.
+      headers: { "access-control-allow-origin": "*" },
+      body: PNG,
+    });
   await page.route("**/*tile*.png", fulfill);
   const custom = process.env.NEXT_PUBLIC_TILE_URL;
   if (custom) {

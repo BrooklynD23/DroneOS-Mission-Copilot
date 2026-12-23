@@ -185,15 +185,15 @@ Versions checked 2026-10-14 on the npm registry / PyPI; links from RESEARCH-01/0
 | typescript | 5.9.3 | [npm](https://www.npmjs.com/package/typescript) | Last 5.x; TS 7.0 + Next 16.4 compatibility UNVERIFIED (RESEARCH-01) |
 | zod | 4.6.7 | [zod.dev](https://zod.dev/json-schema) | Schema + native JSON Schema export |
 | @anthropic-ai/sdk | 0.134.0 | [repo](https://github.com/anthropics/anthropic-sdk-typescript) | Structured output helper; peer zod ^4 OK |
-| leaflet | 1.9.4 | [leafletjs.com](https://leafletjs.com/reference.html) | Map; BSD-2. Used directly, not via react-leaflet (Hippocratic-2.1 licence, excluded in final README §8) |
-| @geoman-io/leaflet-geoman-free | 2.20.2 | [geoman.io](https://geoman.io/docs/leaflet) | Polygon draw/edit; MIT |
+| maplibre-gl | 6.22.0 | [maplibre.org](https://maplibre.org/maplibre-gl-js/docs/) | 2D/2.5D editor map; BSD-3. Replaced Leaflet in WAVE-12 |
+| terra-draw / terra-draw-maplibre-gl-adapter | 1.41.0 / 1.5.0 | [repo](https://github.com/JamesLMilner/terra-draw) | Polygon draw/edit on MapLibre; MIT |
 | @turf/boolean-point-in-polygon, boolean-within, boolean-intersects, length, distance, helpers | 7.4.0 | [turf](https://github.com/Turfjs/turf) | Geometry for the validator and report; per-module, tree-shakable |
 | vitest + @vitest/coverage-v8 | 5.0.4 | [vitest.dev](https://vitest.dev/config/coverage) | Unit tests + 80% thresholds |
 | vite | 8.3.4 | [vite.dev](https://vite.dev) | Required peer of vitest 5 (not optional) |
 | @playwright/test | 1.64.1 | [playwright.dev](https://playwright.dev/docs/test-webserver) | E2E of the demo flow |
 | @biomejs/biome | 2.5.15 | [biomejs.dev](https://biomejs.dev/guides/getting-started/) | Lint + format, one tool |
 | tsx | 4.23.15 | [npm](https://www.npmjs.com/package/tsx) | Runs `scripts/*.ts` with `@/` imports |
-| @types/node 24.19.2, @types/react 19.3.0, @types/react-dom 19.3.0, @types/leaflet 1.9.22 | — | npm | Types |
+| @types/node 24.19.2, @types/react 19.3.0, @types/react-dom 19.3.0, @types/geojson 7946.0.16 | — | npm | Types |
 | Python | 3.12 | [shapely PyPI](https://pypi.org/project/shapely/) | Satisfies every Python pin |
 | uv | 0.13.1 | [docs](https://docs.astral.sh/uv/) | Env + lock |
 | shapely | 2.2.0 | [PyPI](https://pypi.org/project/shapely/) | Oracle geometry, independent of turf |

@@ -47,8 +47,8 @@ const MapView = dynamic(() => import("./MapView").then((m) => m.MapView), {
   loading: () => <p className={styles.mapLoading}>Loading map…</p>,
 });
 
-// ponytail: MapView rebuilds every layer per render, so playback state updates
-// at 10 Hz; split the drone marker into its own effect to animate at frame rate.
+// ponytail: playback state updates at 10 Hz; the drone marker has its own effect
+// in MapView, so this can rise if the panels stay cheap enough.
 const UI_TICK_MS = 100;
 
 export type MissionAppProps = {
@@ -346,6 +346,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
       <div className={styles.map}>
         <MapView
           tileUrl={tileUrl}
+          siteId={scenario.site_pack_id}
           home={scenario.home}
           geofence={scenario.constraints.geofence}
           noFly={scenario.constraints.no_fly}

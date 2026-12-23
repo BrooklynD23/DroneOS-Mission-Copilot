@@ -1,0 +1,160 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`baseStyle > is a raster style with visible OSM attribution and no glyphs or sprites 1`] = `
+{
+  "layers": [
+    {
+      "id": "basemap",
+      "source": "basemap",
+      "type": "raster",
+    },
+  ],
+  "sources": {
+    "basemap": {
+      "attribution": "© OpenStreetMap contributors",
+      "maxzoom": 19,
+      "tileSize": 256,
+      "tiles": [
+        "https://tile.example/{z}/{x}/{y}.png",
+      ],
+      "type": "raster",
+    },
+  },
+  "version": 8,
+}
+`;
+
+exports[`overlay > matches the layer specs 1`] = `
+[
+  {
+    "id": "nofly-fill",
+    "paint": {
+      "fill-color": "#ff7b72",
+      "fill-opacity": 0.2,
+    },
+    "source": "nofly",
+    "type": "fill",
+  },
+  {
+    "id": "nofly-line",
+    "paint": {
+      "line-color": "#ff7b72",
+      "line-dasharray": [
+        3,
+        2,
+      ],
+      "line-width": 2,
+    },
+    "source": "nofly",
+    "type": "line",
+  },
+  {
+    "id": "geofence",
+    "paint": {
+      "line-color": "#79b8ff",
+      "line-width": 2,
+    },
+    "source": "geofence",
+    "type": "line",
+  },
+  {
+    "id": "area-fill",
+    "paint": {
+      "fill-color": "#56d364",
+      "fill-opacity": 0.1,
+    },
+    "source": "area",
+    "type": "fill",
+  },
+  {
+    "id": "area-line",
+    "paint": {
+      "line-color": "#56d364",
+      "line-width": 2,
+    },
+    "source": "area",
+    "type": "line",
+  },
+  {
+    "id": "pois",
+    "paint": {
+      "line-color": "#e3b341",
+      "line-width": 1,
+    },
+    "source": "pois",
+    "type": "line",
+  },
+  {
+    "filter": [
+      "!",
+      [
+        "get",
+        "violation",
+      ],
+    ],
+    "id": "route",
+    "paint": {
+      "line-color": "#79b8ff",
+      "line-width": 3,
+    },
+    "source": "route",
+    "type": "line",
+  },
+  {
+    "filter": [
+      "get",
+      "violation",
+    ],
+    "id": "route-violation",
+    "paint": {
+      "line-color": "#ff7b72",
+      "line-dasharray": [
+        2,
+        1,
+      ],
+      "line-width": 4,
+    },
+    "source": "route",
+    "type": "line",
+  },
+]
+`;
+
+exports[`site layers > matches the layer specs 1`] = `
+[
+  {
+    "id": "hillshade",
+    "paint": {
+      "fill-antialias": false,
+      "fill-color": [
+        "case",
+        [
+          "get",
+          "light",
+        ],
+        "#ffffff",
+        "#000000",
+      ],
+      "fill-opacity": [
+        "get",
+        "opacity",
+      ],
+    },
+    "source": "hillshade",
+    "type": "fill",
+  },
+  {
+    "id": "buildings",
+    "paint": {
+      "fill-extrusion-color": "#8b949e",
+      "fill-extrusion-height": [
+        "get",
+        "height_m",
+      ],
+      "fill-extrusion-opacity": 0.7,
+    },
+    "source": "buildings",
+    "type": "fill-extrusion",
+  },
+]
+`;

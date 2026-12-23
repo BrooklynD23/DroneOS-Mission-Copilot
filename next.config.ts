@@ -1,15 +1,24 @@
 import type { NextConfig } from "next";
 
-const tileHost = process.env.NEXT_PUBLIC_TILE_URL
-  ? new URL(process.env.NEXT_PUBLIC_TILE_URL.replace(/\{[^}]*\}/g, "0")).origin
-  : "";
+const tileUrl = process.env.NEXT_PUBLIC_TILE_URL;
+const tileHosts = [
+  "https://tile.openstreetmap.org",
+  ...(tileUrl
+    ? ["a", "b", "c"].map(
+        (s) =>
+          new URL(tileUrl.replace("{s}", s).replace(/\{[^}]*\}/g, "0")).origin,
+      )
+    : []),
+];
+const tiles = [...new Set(tileHosts)].join(" ");
 
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
-  `img-src 'self' data: https://tile.openstreetmap.org${tileHost ? ` ${tileHost}` : ""}`,
-  "connect-src 'self'",
+  `img-src 'self' data: ${tiles}`,
+  // MapLibre fetches raster tiles, so tile hosts need connect-src too.
+  `connect-src 'self' ${tiles}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

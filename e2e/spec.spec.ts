@@ -1,5 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Page, test } from "@playwright/test";
+import northRoof from "../src/data/scenarios/north-roof.json" with {
+  type: "json",
+};
 import { setup } from "./helpers";
 
 test.beforeEach(async ({ page }, testInfo) => setup(page, testInfo));
@@ -35,7 +38,10 @@ test("spec preset: edit, recompile in the worker, export", async ({ page }) => {
     if (r.status() === 404) missing.push(new URL(r.url()).pathname);
   });
   const workers: string[] = [];
-  page.on("worker", (w) => workers.push(w.url()));
+  page.on("worker", (w) => {
+    // MapLibre runs its own tile worker; only the engine worker is counted.
+    if (!w.url().includes("maplibre")) workers.push(w.url());
+  });
   await planField(page);
   const before = await waypoints(page).textContent();
 
@@ -113,10 +119,37 @@ test("an invalid edit restores the field and says so", async ({ page }) => {
   await expect(overlap).toHaveValue(before);
 });
 
-test("the area cannot be redrawn once a route exists", async ({ page }) => {
-  const handles = page.locator(".leaflet-marker-draggable");
+test("a dragged vertex changes the area sent to the planner", async ({
+  page,
+}) => {
   await page.goto("/");
-  await expect(handles.first()).toBeVisible();
+  const map = page.getByRole("application", { name: /^Mission map/ });
+  await expect(map).toHaveAttribute("data-handles", /\d+,\d+/);
+  await map.scrollIntoViewIfNeeded();
+  const before = (await map.getAttribute("data-handles")) ?? "";
+  const [x = 0, y = 0] = (before.split(" ")[0] ?? "").split(",").map(Number);
+  const box = await map.boundingBox();
+  if (!box) throw new Error("map has no box");
+  await page.mouse.move(box.x + x, box.y + y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + x + 20, box.y + y + 20, { steps: 8 });
+  await page.mouse.up();
+  await expect(map).not.toHaveAttribute("data-handles", before);
+
+  await page
+    .getByRole("button", { name: "Map the field north of home at 2 cm" })
+    .click();
+  const sent = page.waitForRequest("**/api/plan");
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  const area = (await sent).postDataJSON().area;
+  expect(area).toHaveLength(northRoof.area.length);
+  expect(area).not.toEqual(northRoof.area);
+});
+
+test("the area cannot be redrawn once a route exists", async ({ page }) => {
+  await page.goto("/");
+  const map = page.getByRole("application", { name: /^Mission map/ });
+  await expect(map).toHaveAttribute("data-handles", /\d+,\d+/);
   await planField(page);
-  await expect(handles).toHaveCount(0);
+  await expect(map).not.toHaveAttribute("data-handles", /.*/);
 });
