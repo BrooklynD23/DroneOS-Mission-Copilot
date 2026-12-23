@@ -352,6 +352,36 @@ describe("POST spec and raw on the engine", () => {
     );
   });
 
+  // building-free spot: only the drawn structure can flag these routes
+  const scan = (over: object = {}) => ({
+    pattern: "structure_scan",
+    speed_mps: 3,
+    altitude: { mode: "agl", value_m: 20 },
+    footprint: [
+      { lat: 47.3982, lon: 8.5459 },
+      { lat: 47.3982, lon: 8.5462 },
+      { lat: 47.3984, lon: 8.5462 },
+      { lat: 47.3984, lon: 8.5459 },
+    ],
+    top_m: 10,
+    standoff_m: 4,
+    layer_step_m: 20,
+    ...over,
+  });
+  it.each([
+    ["raw waypoints", { kind: "raw", mission: fxNorth[0]?.repairs[0] }],
+    ["another pattern", { kind: "spec", spec: orbit() }],
+    ["a moved structure", { kind: "spec", spec: scan({ top_m: 3 }) }],
+  ])("an LLM repair cannot swap a drawn structure for %s", async (_n, out) => {
+    vi.stubEnv("ANTHROPIC_API_KEY", "k");
+    vi.stubEnv("DEMO_ACCESS_CODE", "right");
+    mocks.repairV2.mockResolvedValue(out);
+    const res = await repair({ spec: scan(), access_code: "right" });
+    expect(mocks.repairV2).toHaveBeenCalled();
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.message).toContain("drawn structure");
+  });
+
   it("a spec the engine cannot compile -> 422", async () => {
     const res = await live(orbit({ pattern: "facade_scan" }));
     expect(res.status).toBe(422);

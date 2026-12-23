@@ -31,9 +31,17 @@ import { Mission } from "@/lib/schema/mission";
 import { TelemetrySample } from "@/lib/schema/replay";
 import type { Finding } from "@/lib/schema/report";
 import type { Scenario } from "@/lib/schema/scenario";
-import type { LlmPlanOutput } from "@/lib/schema/spec";
+import type { LlmPlanOutput, MissionSpec } from "@/lib/schema/spec";
 import { type LoadedSite, loadScenarioSite } from "@/lib/sites";
 import { validate } from "@/lib/validator/validate";
+
+/** The user-drawn obstacle a spec's route is checked against, if any. */
+const drawn = (s: MissionSpec) =>
+  s.pattern === "structure_scan"
+    ? [s.pattern, s.footprint, s.top_m]
+    : s.pattern === "facade_scan"
+      ? [s.pattern, s.face, s.top_m]
+      : null;
 
 export const maxDuration = 60;
 
@@ -263,6 +271,22 @@ export async function POST(req: Request): Promise<Response> {
               violations,
             }),
           };
+    // Clearance from a drawn structure is checked only while the spec carries
+    // it, so a repair may not drop or change it.
+    if (
+      previous.kind === "spec" &&
+      drawn(previous.spec) &&
+      !(
+        next.kind === "spec" &&
+        isDeepStrictEqual(drawn(next.spec), drawn(previous.spec))
+      )
+    ) {
+      return errorResponse(
+        "unprocessable",
+        "The repair dropped or changed the drawn structure",
+        422,
+      );
+    }
     return reply(answer(next, scenario, site));
   } catch (err) {
     const name = err instanceof Error ? err.name : "unknown";
