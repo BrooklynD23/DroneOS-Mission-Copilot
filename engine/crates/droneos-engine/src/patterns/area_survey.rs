@@ -291,6 +291,7 @@ pub(crate) fn mission(
         meta: meta.into_iter().map(|(k, v)| (k.to_string(), v)).collect::<BTreeMap<_, _>>(),
         waypoints,
         warnings,
+        breaches: vec![],
         envelope: None,
         flights: None,
     }

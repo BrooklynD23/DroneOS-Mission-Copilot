@@ -121,6 +121,7 @@ impl CorridorScan {
             ),
             waypoints: flown.waypoints,
             warnings,
+            breaches: vec![],
             envelope: None,
             flights: None,
         })

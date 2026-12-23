@@ -189,6 +189,7 @@ fn the_drawn_structure_counts_as_an_obstacle() {
     let foot = rect(-15.0, -15.0, 30.0, 30.0); // home inside the footprint
     let c = compile_ok(&input(spec(&foot, 10.0, 5.0, Some(15.0)), flat()));
     assert!(warned(&c), "{:?}", c.warnings);
+    assert!(!c.breaches.is_empty(), "a breach must block, not only warn");
 }
 
 proptest! {

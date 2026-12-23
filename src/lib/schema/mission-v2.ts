@@ -43,6 +43,18 @@ export const CompiledMission = z
     // Per-pattern numbers (passes, route_m, ...).
     meta: z.record(z.string(), z.number()),
     warnings: z.array(z.string()),
+    // Clearance breaches only the compiler can see (the drawn structure, the
+    // mesh). Each one is a violation in the verdict.
+    breaches: z
+      .array(
+        z
+          .object({
+            code: z.enum(["obstacle_clearance", "surface_clearance"]),
+            detail: z.string(),
+          })
+          .strict(),
+      )
+      .optional(),
     envelope: Envelope.optional(),
     // Set only when the route is split: `waypoints` then holds the flights in
     // order. Absent means one flight.

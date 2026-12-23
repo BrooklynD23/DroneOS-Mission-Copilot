@@ -339,6 +339,7 @@ pub(crate) mod route {
                     .collect(),
                 waypoints: out,
                 warnings: self.warnings,
+                breaches: vec![],
                 envelope: None,
                 flights: None,
             })

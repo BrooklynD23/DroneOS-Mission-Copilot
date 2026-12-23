@@ -3,12 +3,12 @@
 //! the validator reads each flight and whatever it flags becomes a warning.
 
 use crate::geo::LatLon;
-use crate::mission_v2::{CompiledMission, Flight, to_validator_mission};
+use crate::mission_v2::{Breach, CompiledMission, Flight, to_validator_mission};
 use crate::modifiers::split::{Split, SplitContext, split_by_battery};
 use crate::patterns::{CompileInput, DEFAULT_MIN_CLEARANCE_M, Limits};
 use crate::transit::{TransitContext, add_transit};
 use crate::validate::{AglLimits, Constraints, Site, validate};
-use crate::validate_ext::legs;
+use crate::validate_ext::{ObstacleCode, legs};
 use std::collections::BTreeMap;
 
 const DEFAULT_MAX_AGL_M: f64 = 120.0;
@@ -48,20 +48,23 @@ pub(crate) fn finish(
         },
     };
     let mut route = assemble(route, split, &ctx, input.max_waypoints)?;
-    let found = violations(&route, input, &ctx, &limits, clearance);
-    route.warnings.extend(found);
+    let (warnings, breaches) = violations(&route, input, &ctx, &limits, clearance);
+    route.warnings.extend(warnings);
+    route.breaches = breaches;
     Ok(route)
 }
 
 /// One warning per violation code over all flights, against the site's limits
 /// (the transit defaults where it gave none). Routes are not changed.
+/// Also every breach of the drawn structure or the mesh, which the caller's
+/// validator has no data to find itself.
 fn violations(
     route: &CompiledMission,
     input: &CompileInput,
     ctx: &TransitContext,
     limits: &Limits,
     clearance: f64,
-) -> Vec<String> {
+) -> (Vec<String>, Vec<Breach>) {
     let speed_mps = input.spec.speed_mps();
     let mut site = open_site(ctx.home);
     let c = &mut site.constraints;
@@ -76,9 +79,18 @@ fn violations(
     let mut found = BTreeMap::new();
     let flights = route.flight_slices();
     let drawn = input.spec.drawn_structure(&input.terrain, &input.buildings);
+    let drawn_id = drawn.as_ref().map(|b| b.id.clone());
     let buildings: Vec<_> = input.buildings.iter().cloned().chain(drawn).collect();
+    let mut breaches = Vec::new();
     for (i, flight) in flights.iter().enumerate() {
         let mission = to_validator_mission(flight, speed_mps);
+        let mut breach = |code: ObstacleCode, detail: String| {
+            let detail = match flights.len() {
+                1 => detail,
+                _ => format!("flight {}: {detail}", i + 1),
+            };
+            breaches.push(Breach { code, detail });
+        };
         let mut add = |code: &'static str, detail: String| {
             let first = || match flights.len() {
                 1 => detail,
@@ -94,6 +106,7 @@ fn violations(
             (&input.spec, &input.mesh)
         {
             for detail in mesh.breaches(&mission, ctx.home, clearance) {
+                breach(ObstacleCode::ObstacleClearance, detail.clone());
                 add("mesh_clearance", detail);
             }
         }
@@ -109,13 +122,17 @@ fn violations(
             input.surface.as_ref(),
             clearance,
         ) {
+            if drawn_id.is_some() && v.building_id == drawn_id {
+                breach(v.code, v.detail.clone());
+            }
             add(v.code.name(), v.detail);
         }
     }
-    found
+    let warnings = found
         .into_iter()
         .map(|(code, (n, first))| format!("route breaks {code} ({n}x), first: {first}"))
-        .collect()
+        .collect();
+    (warnings, breaches)
 }
 
 /// A site that nothing breaks: callers set the limits they want checked.
@@ -263,6 +280,7 @@ mod tests {
             waypoints,
             meta: Default::default(),
             warnings: vec![],
+            breaches: vec![],
             envelope: None,
             flights: None,
         };

@@ -153,3 +153,74 @@ test("the area cannot be redrawn once a route exists", async ({ page }) => {
   await planField(page);
   await expect(map).not.toHaveAttribute("data-handles", /.*/);
 });
+
+// No preset draws a structure, so the plan request is swapped for one that
+// carries a facade spec. The verdicts are the real server's, then the worker's.
+test("a clearance breach on a drawn structure blocks approve and export", async ({
+  page,
+}) => {
+  const face = [
+    { lat: 47.3981, lon: 8.5455 },
+    { lat: 47.3981, lon: 8.5457 },
+  ];
+  await page.route("**/api/plan", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    const { scenario_id, request } = route.request().postDataJSON();
+    const spec = {
+      pattern: "facade_scan",
+      speed_mps: 2,
+      altitude: { mode: "agl", value_m: 15 },
+      face,
+      base_m: 6,
+      top_m: 12,
+      standoff_m: 3, // under the 5 m minimum clearance
+      vertical_overlap: 0.2,
+      horizontal_overlap: 0.2,
+      camera: {
+        sensor_w_mm: 13.2,
+        sensor_h_mm: 8.8,
+        focal_mm: 8.8,
+        image_w_px: 5472,
+        image_h_px: 3648,
+      },
+    };
+    const data = {
+      op: "repair",
+      scenario_id,
+      request,
+      spec,
+      method: "deterministic",
+      round: 1,
+    };
+    await route.fulfill({ response: await route.fetch({ postData: data }) });
+  });
+  await page.goto("/");
+  await page.getByLabel("Scenario").selectOption("north-roof");
+  await page
+    .getByRole("button", { name: "Map the field north of home at 2 cm" })
+    .click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.getByText("SPEC: facade_scan")).toBeVisible();
+
+  const blocked = async () => {
+    await expect(page.getByText(/✗ BUILDINGS/)).toBeVisible();
+    await expect(
+      page.getByText(/Export disabled: \d+ violation/),
+    ).toBeVisible();
+    await expect(approve(page)).toBeDisabled();
+    await expect(exportPlan(page)).toBeDisabled();
+    await expect(exportKmz(page)).toBeDisabled();
+  };
+  await blocked(); // server verdict
+  const speed = page.getByLabel("Speed (m/s)");
+  await speed.fill("3");
+  await speed.press("Enter");
+  await expect(page.getByText("Recompiling route…")).toBeHidden();
+  await blocked(); // worker verdict
+
+  // the same route at a safe standoff is approvable: nothing else blocks it
+  const standoff = page.getByLabel("Standoff (m)");
+  await standoff.fill("8");
+  await standoff.press("Enter");
+  await expect(approve(page)).toBeEnabled();
+});

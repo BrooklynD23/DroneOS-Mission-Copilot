@@ -124,6 +124,29 @@
         "type": "string"
       }
     },
+    "breaches": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "obstacle_clearance",
+              "surface_clearance"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
+        ],
+        "additionalProperties": false
+      }
+    },
     "envelope": {
       "type": "object",
       "properties": {

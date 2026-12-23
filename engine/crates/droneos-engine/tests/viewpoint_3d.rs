@@ -142,6 +142,7 @@ fn a_home_leg_through_the_mesh_is_never_silent() {
         "{:?}",
         c.warnings
     );
+    assert!(!c.breaches.is_empty(), "a breach must block, not only warn");
 }
 
 proptest! {

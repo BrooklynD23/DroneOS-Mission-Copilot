@@ -76,6 +76,7 @@ impl LineFollow {
             ),
             waypoints: flown.waypoints,
             warnings,
+            breaches: vec![],
             envelope: None,
             flights: None,
         })

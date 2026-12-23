@@ -3,6 +3,7 @@
 
 use crate::envelope::Envelope;
 use crate::validate::{Mission, Waypoint};
+use crate::validate_ext::ObstacleCode;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -62,12 +63,23 @@ pub struct EngineWaypoint {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct Breach {
+    pub code: ObstacleCode,
+    pub detail: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct CompiledMission {
     pub pattern: String,
     pub waypoints: Vec<EngineWaypoint>,
     /// Per-pattern numbers (passes, route_m, ...).
     pub meta: BTreeMap<String, f64>,
     pub warnings: Vec<String>,
+    /// Clearance breaches only `compile` can see (the drawn structure, the
+    /// mesh). The caller's verdict must count each one as a violation.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub breaches: Vec<Breach>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub envelope: Option<Envelope>,
     /// Set only when the route is split: `waypoints` then holds the flights one

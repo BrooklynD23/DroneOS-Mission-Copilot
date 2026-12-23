@@ -90,13 +90,17 @@ export function compileSpecWith(
   );
   const sum = (k: "route_m" | "flight_s" | "energy_wh") =>
     results.reduce((a, r) => a + r.stats[k], 0);
-  const violations = results.flatMap((r, i) =>
-    r.violations.map((v) =>
-      results.length === 1
-        ? v
-        : { ...v, detail: `flight ${i + 1}: ${v.detail}` },
+  // `warnings` are advice; `breaches` block Approve and Export.
+  const violations = [
+    ...results.flatMap((r, i) =>
+      r.violations.map((v) =>
+        results.length === 1
+          ? v
+          : { ...v, detail: `flight ${i + 1}: ${v.detail}` },
+      ),
     ),
-  );
+    ...(compiled.breaches ?? []),
+  ];
   const mission = Mission.safeParse({
     mission_id: `${scenario.id}-${compiled.pattern}`,
     speed_mps: spec.speed_mps,
