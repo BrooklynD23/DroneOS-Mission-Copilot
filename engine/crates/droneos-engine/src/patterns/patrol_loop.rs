@@ -1,8 +1,9 @@
 //! `patrol_loop`: repeat a closed route with dwell points.
 
-use crate::geo::LatLon;
-use crate::mission_v2::CompiledMission;
-use crate::patterns::{in_range, points, not_implemented};
+use crate::geo::{Enu, LatLon, centroid};
+use crate::mission_v2::{Action, CompiledMission};
+use crate::patterns::orbit::route::{self, Node, Route, lerp};
+use crate::patterns::{in_range, points};
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
 
@@ -36,10 +37,52 @@ impl PatrolLoop {
 
     pub fn compile(
         &self,
-        _home: LatLon,
-        _terrain: &Terrain,
-        _max_waypoints: usize,
+        home: LatLon,
+        terrain: &Terrain,
+        max_waypoints: usize,
     ) -> Result<CompiledMission, String> {
-        Err(not_implemented("patrol_loop"))
+        self.check()?;
+        let enu = Enu::new(centroid(&self.route));
+        let mut lap: Vec<Node> = self
+            .route
+            .iter()
+            .map(|p| Node {
+                gimbal: self.gimbal,
+                ..Node::new(enu.to_xy(*p), Action::None)
+            })
+            .collect();
+        for d in &self.dwell {
+            let n = lap
+                .get_mut(d.index)
+                .ok_or_else(|| format!("dwell.index {} is past the route", d.index))?;
+            if n.hold_s.replace(d.hold_s).is_some() {
+                return Err(format!("dwell.index {} is listed twice", d.index));
+            }
+            n.action = Action::Hover;
+        }
+        // every loop, then back to the start to close the last one
+        let close = Node {
+            gimbal: self.gimbal,
+            ..Node::new(lap[0].xy, Action::None)
+        };
+        let nodes: Vec<Node> = std::iter::repeat_n(&lap, self.loops as usize)
+            .flatten()
+            .copied()
+            .chain([close])
+            .collect();
+        let meta = [("loops", f64::from(self.loops))];
+        Route {
+            pattern: "patrol_loop",
+            altitude: self.altitude,
+            camera: self.camera,
+            terrain_follow: self.terrain_follow,
+            home,
+            terrain,
+            max_waypoints,
+            enu,
+            meta: &meta,
+            warnings: route::ignored(self.trigger, self.modifiers),
+        }
+        .build(&nodes, |leg, t| lerp(nodes[leg].xy, nodes[leg + 1].xy, t))
     }
 }

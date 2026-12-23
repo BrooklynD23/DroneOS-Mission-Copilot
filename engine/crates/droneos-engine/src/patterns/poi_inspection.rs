@@ -1,8 +1,9 @@
 //! `poi_inspection`: hold and look at a list of points of interest.
 
-use crate::geo::LatLon;
-use crate::mission_v2::CompiledMission;
-use crate::patterns::{in_range, point, standoff, text, not_implemented};
+use crate::geo::{Enu, LatLon};
+use crate::mission_v2::{Action, CompiledMission};
+use crate::patterns::orbit::route::{self, Node, Route, lerp};
+use crate::patterns::{in_range, point, standoff, text};
 use crate::terrain::Terrain;
 use serde::{Deserialize, Serialize};
 
@@ -34,12 +35,53 @@ impl PoiInspection {
         })
     }
 
+    /// POIs are visited in the order given, each from a point `standoff_m` away
+    /// on the home side, camera pitched down at the POI.
     pub fn compile(
         &self,
-        _home: LatLon,
-        _terrain: &Terrain,
-        _max_waypoints: usize,
+        home: LatLon,
+        terrain: &Terrain,
+        max_waypoints: usize,
     ) -> Result<CompiledMission, String> {
-        Err(not_implemented("poi_inspection"))
+        self.check()?;
+        let enu = Enu::new(home);
+        let nodes: Vec<Node> = self
+            .pois
+            .iter()
+            .map(|p| {
+                let poi = enu.to_xy(LatLon::new(p.lat, p.lon));
+                let d = poi[0].hypot(poi[1]);
+                // a POI at home itself is viewed from the south
+                let to_home = if d > 0.01 {
+                    [-poi[0] / d, -poi[1] / d]
+                } else {
+                    [0.0, -1.0]
+                };
+                let at = [
+                    poi[0] + to_home[0] * p.standoff_m,
+                    poi[1] + to_home[1] * p.standoff_m,
+                ];
+                Node {
+                    hold_s: Some(p.hold_s),
+                    gimbal: self.gimbal,
+                    aim: Some(poi),
+                    ..Node::new(at, Action::Photo)
+                }
+            })
+            .collect();
+        let meta = [("pois", self.pois.len() as f64)];
+        Route {
+            pattern: "poi_inspection",
+            altitude: self.altitude,
+            camera: self.camera,
+            terrain_follow: self.terrain_follow,
+            home,
+            terrain,
+            max_waypoints,
+            enu,
+            meta: &meta,
+            warnings: route::ignored(self.trigger, self.modifiers),
+        }
+        .build(&nodes, |leg, t| lerp(nodes[leg].xy, nodes[leg + 1].xy, t))
     }
 }
