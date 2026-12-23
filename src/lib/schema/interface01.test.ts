@@ -69,6 +69,7 @@ const record = {
   layout_id: "a",
   arm: "baseline",
   engine_version: "0.1.0",
+  interface_version: "0.4.0-draft",
   P: 0.8,
   P_pre: 0.9,
   P_dmg: 0.5,
@@ -119,9 +120,17 @@ describe("RunRecord", () => {
     expect(RunRecord.safeParse(record).success).toBe(true);
     const arm = `learned:${"a".repeat(64)}`;
     expect(RunRecord.safeParse({ ...record, arm }).success).toBe(true);
+    expect(RunRecord.safeParse({ ...record, arm: "external" }).success).toBe(
+      true,
+    );
     expect(RunRecord.safeParse({ ...record, arm: "other" }).success).toBe(
       false,
     );
+  });
+
+  it("requires the INTERFACE-01 version", () => {
+    const { interface_version, ...rest } = record;
+    expect(RunRecord.safeParse(rest).success).toBe(false);
   });
 
   it("has no D_H or G fields", () => {

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "droneos-swarm"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["numpy==2.5.4"]
+description = "DroneOS swarm research environment (TIER A SIM)"
+
+[tool.maturin]
+module-name = "droneos_swarm"

@@ -88,6 +88,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "droneos-engine" },
+    { name = "droneos-swarm" },
     { name = "jsonschema" },
     { name = "laspy" },
     { name = "lazrs" },
@@ -108,6 +109,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "droneos-engine", directory = "../engine/crates/droneos-engine-py" },
+    { name = "droneos-swarm", directory = "../engine/crates/droneos-swarm-py" },
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "laspy", specifier = "==2.7.0" },
     { name = "lazrs", specifier = "==0.9.0" },
@@ -124,6 +126,17 @@ dev = [
     { name = "pytest-cov", specifier = "==7.1.0" },
     { name = "ruff", specifier = "==0.17.0" },
 ]
+
+[[package]]
+name = "droneos-swarm"
+version = "0.1.0"
+source = { directory = "../engine/crates/droneos-swarm-py" }
+dependencies = [
+    { name = "numpy" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "numpy", specifier = "==2.5.4" }]
 
 [[package]]
 name = "grpcio"

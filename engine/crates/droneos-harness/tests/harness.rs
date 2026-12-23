@@ -199,3 +199,10 @@ fn env_steps_to_the_same_record_and_refuses_illegal_proposals() {
     assert!(!env.step(Some([5_000.0, 0.0, 40.0])).accepted);
     assert!(env.step(Some([50.0, -50.0, 40.0])).accepted);
 }
+
+#[test]
+fn every_record_names_the_interface_version() {
+    let s = &preset_scenarios()[0];
+    let r = run(s, &schedule("none"), 1, Arm::Onboard).unwrap();
+    assert_eq!(r.interface_version, droneos_metrics::INTERFACE_VERSION);
+}

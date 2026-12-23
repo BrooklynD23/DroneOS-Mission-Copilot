@@ -24,9 +24,13 @@
     },
     "arm": {
       "type": "string",
-      "pattern": "^(baseline|learned:[0-9a-f]{64})$"
+      "pattern": "^(baseline|external|learned:[0-9a-f]{64})$"
     },
     "engine_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "interface_version": {
       "type": "string",
       "minLength": 1
     },
@@ -116,6 +120,7 @@
     "layout_id",
     "arm",
     "engine_version",
+    "interface_version",
     "P",
     "P_pre",
     "P_dmg",

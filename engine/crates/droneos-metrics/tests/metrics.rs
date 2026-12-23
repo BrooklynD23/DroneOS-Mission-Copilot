@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 fn value(layout: &str, p: f64, p_pre: f64, p_dmg: f64, minus: Value) -> Value {
     json!({
         "scenario_id": "s", "schedule_id": "f", "seed": 1, "layout_id": layout,
-        "arm": "baseline", "engine_version": "0.1.0",
+        "arm": "baseline", "engine_version": "0.1.0", "interface_version": "0.4.0-draft",
         "P": p, "P_pre": p_pre, "P_dmg": p_dmg,
         "P_t": { "dt_s": 1.0, "pre": [0.0, p_pre], "dmg": [0.0, p_dmg], "rec": [0.0, p] },
         "P_minus_i": minus, "breaches": 0, "per_drone": [], "telemetry_path": "t.jsonl"

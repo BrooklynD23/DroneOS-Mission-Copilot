@@ -16,12 +16,18 @@
 //! - A drone that fails its preflight check or leaves any cell of a sortie
 //!   unflown (as far as its estimate tells) bids no more.
 //! - The swarm never learns that a claimed cell was in fact missed.
+//! - A waypoint proposal can only divert a drone that is flying; it cannot
+//!   launch one. The auction's follow-on sorties have no learned equivalent.
 
 mod auction;
 mod cells;
+mod episode;
+mod spec;
 
 pub use auction::{Bidder, auction};
 pub use cells::{Split, cells_along, cells_from_spec, partition};
+pub use episode::{Episode, StepInfo};
+pub use spec::{CELL_SPACING_M, CRUISE_POWER_W, scenario_from_json};
 
 use droneos_engine::envelope::Envelope;
 use droneos_engine::geo::{Enu, LatLon, haversine_m};
@@ -36,7 +42,7 @@ use droneos_sim::faults::{FaultEvent, FaultKind, FaultSchedule};
 use droneos_sim::rng::{Rng, SplitMix64};
 use droneos_sim::{Inputs, State, World, sense, step};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// Time between two launches (deconfliction time window).
@@ -48,6 +54,8 @@ const CEIL_PAD_M: f64 = 10.0;
 const MAX_LAYER_GAP_M: f64 = 8.0;
 /// Centres closer than this count as a collision (assumed airframe size).
 pub const COLLISION_M: f64 = 1.0;
+/// A proposal further than this from the current waypoint is refused unread.
+const MAX_OFFSET_M: f64 = 10_000.0;
 /// Rounds with nothing flying and nothing won before the auction gives up.
 const GIVE_UP_ROUNDS: u64 = 60;
 
@@ -150,7 +158,14 @@ struct Swarm<'a> {
     enu: Enu,
 }
 
-impl Swarm<'_> {
+impl<'a> Swarm<'a> {
+    fn of(s: &'a SwarmScenario) -> Self {
+        Self {
+            s,
+            enu: Enu::new(s.drones[0].home),
+        }
+    }
+
     fn waypoint(&self, cell: usize, alt_agl_m: f64) -> Waypoint {
         Waypoint {
             id: format!("c{cell}"),
@@ -301,6 +316,39 @@ fn shifted(events: &[FaultEvent], t_s: f64) -> Vec<FaultEvent> {
         .collect()
 }
 
+/// A swarm run in progress, one second per `tick`.
+struct Sim {
+    s: SwarmScenario,
+    faults: FaultSchedule,
+    seed: u64,
+    options: Options,
+    units: Vec<Unit>,
+    pairs: Vec<(usize, usize)>,
+    channels: Vec<Channel>,
+    links: Vec<Vec<bool>>,
+    rng: Rng,
+    positions: Vec<[f64; 3]>,
+    close: Vec<bool>,
+    covered: Vec<bool>,
+    claimed: Vec<bool>,
+    /// Cells without a drone, with the round they were orphaned in.
+    orphans: Vec<(usize, u64)>,
+    ledger: Vec<LedgerEvent>,
+    p_t: Vec<f64>,
+    breaches: usize,
+    breach_details: Vec<String>,
+    min_separation_m: Option<f64>,
+    collisions: usize,
+    /// Collision episodes each drone was part of.
+    drone_collisions: Vec<usize>,
+    max_wait: u32,
+    stalled: u64,
+    next_launch: u64,
+    refused: Vec<usize>,
+    t: u64,
+    finished: bool,
+}
+
 /// Fly the whole swarm once. `faults` names drones by `SwarmScenario` id.
 pub fn run(
     s: &SwarmScenario,
@@ -308,79 +356,156 @@ pub fn run(
     seed: u64,
     options: Options,
 ) -> Result<Outcome, String> {
-    let n = s.drones.len();
-    if !(1..=16).contains(&n) || s.cells.is_empty() || s.cells.len() > 999 {
-        return Err("needs 1..16 drones and 1..999 cells".into());
+    let mut sim = Sim::new(s, faults, seed, options)?;
+    while !sim.finished {
+        sim.tick(&[])?;
     }
-    s.envelope.check()?;
-    if let Some(e) = faults
-        .events
-        .iter()
-        .find(|e| s.drones.iter().all(|d| d.id != e.drone_id))
-    {
-        return Err(format!("no drone {:?}", e.drone_id));
-    }
-    let [lo, hi] = s.envelope.agl_band_m;
-    let base = lo + FLOOR_PAD_M;
-    let gap = ((hi - CEIL_PAD_M - base) / (n.max(2) - 1) as f64).min(MAX_LAYER_GAP_M);
-    if gap <= 0.0 {
-        return Err("altitude band too thin for layers".into());
-    }
-    let sw = Swarm {
-        s,
-        enu: Enu::new(s.drones[0].home),
-    };
-    let energies: Vec<f64> = s.drones.iter().map(|d| d.battery_wh).collect();
-    let parts = partition(&s.cells, &energies, s.split);
-    let mut ledger = Vec::new();
-    let mut units: Vec<Unit> = parts
-        .into_iter()
-        .enumerate()
-        .map(|(i, queue)| {
-            ledger.extend(queue.iter().map(|&cell| LedgerEvent::Assigned {
-                t_s: 0,
-                cell,
-                drone: i,
-            }));
-            Unit {
-                faults: faults
-                    .events
-                    .iter()
-                    .filter(|e| e.drone_id == s.drones[i].id)
-                    .cloned()
-                    .collect(),
-                layer_m: base + gap * i as f64,
-                energy_wh: s.drones[i].battery_wh,
-                queue,
-                flying: None,
-                down: options.removed == Some(i),
-                sorties: 0,
-            }
+    Ok(sim.outcome())
+}
+
+impl Sim {
+    fn new(
+        s: &SwarmScenario,
+        faults: &FaultSchedule,
+        seed: u64,
+        options: Options,
+    ) -> Result<Self, String> {
+        let n = s.drones.len();
+        if !(1..=16).contains(&n) || s.cells.is_empty() || s.cells.len() > 999 {
+            return Err("needs 1..16 drones and 1..999 cells".into());
+        }
+        s.envelope.check()?;
+        if let Some(e) = faults
+            .events
+            .iter()
+            .find(|e| s.drones.iter().all(|d| d.id != e.drone_id))
+        {
+            return Err(format!("no drone {:?}", e.drone_id));
+        }
+        let [lo, hi] = s.envelope.agl_band_m;
+        let base = lo + FLOOR_PAD_M;
+        let gap = ((hi - CEIL_PAD_M - base) / (n.max(2) - 1) as f64).min(MAX_LAYER_GAP_M);
+        if gap <= 0.0 {
+            return Err("altitude band too thin for layers".into());
+        }
+        let sw = Swarm::of(s);
+        let energies: Vec<f64> = s.drones.iter().map(|d| d.battery_wh).collect();
+        let parts = partition(&s.cells, &energies, s.split);
+        let mut ledger = Vec::new();
+        let units: Vec<Unit> = parts
+            .into_iter()
+            .enumerate()
+            .map(|(i, queue)| {
+                ledger.extend(queue.iter().map(|&cell| LedgerEvent::Assigned {
+                    t_s: 0,
+                    cell,
+                    drone: i,
+                }));
+                Unit {
+                    faults: faults
+                        .events
+                        .iter()
+                        .filter(|e| e.drone_id == s.drones[i].id)
+                        .cloned()
+                        .collect(),
+                    layer_m: base + gap * i as f64,
+                    energy_wh: s.drones[i].battery_wh,
+                    queue,
+                    flying: None,
+                    down: options.removed == Some(i),
+                    sorties: 0,
+                }
+            })
+            .collect();
+
+        let pairs: Vec<(usize, usize)> = (0..n)
+            .flat_map(|i| (i + 1..n).map(move |j| (i, j)))
+            .collect();
+        let channels: Vec<Channel> = pairs.iter().map(|_| Channel::new(s.comms)).collect();
+        let rng = Rng::new(seeded(&[seed, u64::MAX]));
+        let positions = (0..n).map(|i| sw.place(i, [0.0; 3])).collect();
+        Ok(Self {
+            s: s.clone(),
+            faults: faults.clone(),
+            seed,
+            options,
+            units,
+            channels,
+            links: vec![vec![false; n]; n],
+            rng,
+            positions,
+            close: vec![false; pairs.len()],
+            pairs,
+            covered: vec![false; s.cells.len()],
+            claimed: vec![false; s.cells.len()],
+            orphans: Vec::new(),
+            ledger,
+            p_t: Vec::new(),
+            breaches: 0,
+            breach_details: Vec::new(),
+            min_separation_m: None,
+            collisions: 0,
+            drone_collisions: vec![0; n],
+            max_wait: 0,
+            stalled: 0,
+            next_launch: 0,
+            refused: Vec::new(),
+            t: 0,
+            finished: false,
         })
-        .collect();
+    }
 
-    let pairs: Vec<(usize, usize)> = (0..n)
-        .flat_map(|i| (i + 1..n).map(move |j| (i, j)))
-        .collect();
-    let mut channels: Vec<Channel> = pairs.iter().map(|_| Channel::new(s.comms)).collect();
-    let mut rng = Rng::new(seeded(&[seed, u64::MAX]));
-    let mut positions: Vec<[f64; 3]> = (0..n).map(|i| sw.place(i, [0.0; 3])).collect();
-    let mut close = vec![false; pairs.len()];
-    let mut covered = vec![false; s.cells.len()];
-    let mut claimed = vec![false; s.cells.len()];
-    // cells without a drone, with the round they were orphaned in
-    let mut orphans: Vec<(usize, u64)> = Vec::new();
-    let mut p_t = Vec::new();
-    let (mut breaches, mut breach_details) = (0, Vec::new());
-    let mut min_separation_m: Option<f64> = None;
-    let (mut collisions, mut max_wait, mut stalled) = (0, 0, 0);
-    let mut next_launch = 0;
-    let mut refused = Vec::new();
+    /// One second. `proposals[i]` is drone `i`'s `[d_east_m, d_north_m]` from
+    /// its current waypoint; missing entries mean none. Returns, per drone with
+    /// a proposal, whether validator and guard let it be flown.
+    fn tick(&mut self, proposals: &[Option<[f64; 2]>]) -> Result<Vec<Option<bool>>, String> {
+        let n = self.units.len();
+        let mut verdicts = vec![None; n];
+        if self.finished {
+            return Ok(verdicts);
+        }
+        let Self {
+            s,
+            faults,
+            seed,
+            options,
+            units,
+            pairs,
+            channels,
+            links,
+            rng,
+            positions,
+            close,
+            covered,
+            claimed,
+            orphans,
+            ledger,
+            p_t,
+            breaches,
+            breach_details,
+            min_separation_m,
+            collisions,
+            drone_collisions,
+            max_wait,
+            stalled,
+            next_launch,
+            refused,
+            t,
+            finished,
+        } = self;
+        let (s, seed, now) = (&*s, *seed, *t);
+        *t += 1;
+        let t = now;
+        let sw = Swarm::of(s);
+        let end_t = s.t_max_s.ceil() as u64;
+        // a proposal for a drone that is not flying is refused
+        for (v, p) in verdicts.iter_mut().zip(proposals) {
+            *v = p.map(|_| false);
+        }
 
-    for t in 0..=s.t_max_s.ceil() as u64 {
         // launches, one per time window
         for (i, u) in units.iter_mut().enumerate() {
-            if t < next_launch || u.down || u.flying.is_some() || u.queue.is_empty() {
+            if t < *next_launch || u.down || u.flying.is_some() || u.queue.is_empty() {
                 continue;
             }
             let mut cells = std::mem::take(&mut u.queue);
@@ -422,14 +547,32 @@ pub fn run(
                 cells,
             });
             u.sorties += 1;
-            next_launch = t + WINDOW_S;
+            *next_launch = t + WINDOW_S;
         }
 
         // one second of flight
         let mut traces: Vec<Vec<([f64; 3], bool)>> = vec![Vec::new(); n];
         for (i, u) in units.iter_mut().enumerate() {
             let Some(f) = &mut u.flying else { continue };
-            f.env.step(None);
+            // a waypoint proposal keeps the drone in its altitude layer
+            let proposal = proposals.get(i).copied().flatten().and_then(|d| {
+                let target = f.env.telemetry().target?;
+                let at = Enu::new(s.drones[i].home).to_xy(target);
+                let bounded = d.iter().all(|v| v.abs() <= MAX_OFFSET_M);
+                bounded.then(|| [at[0] + d[0], at[1] + d[1], u.layer_m])
+            });
+            let accepted = f.env.step(proposal).accepted;
+            if let Some(v) = &mut verdicts[i] {
+                *v = accepted;
+            }
+            // a diverted drone may pass any cell of the objective
+            if accepted {
+                for (c, &at) in s.cells.iter().enumerate() {
+                    let (truth, belief) = f.env.passed(at, u.layer_m);
+                    covered[c] |= truth;
+                    claimed[c] |= belief;
+                }
+            }
             traces[i] = f
                 .env
                 .trace()
@@ -448,13 +591,17 @@ pub fn run(
             let now: Vec<([f64; 3], bool)> = (0..n)
                 .map(|i| traces[i].get(k).copied().unwrap_or((positions[i], false)))
                 .collect();
-            for (&(i, j), was) in pairs.iter().zip(&mut close) {
+            for (&(i, j), was) in pairs.iter().zip(&mut *close) {
                 if !(now[i].1 || now[j].1) {
                     continue;
                 }
                 let d = distance(now[i].0, now[j].0);
-                min_separation_m = Some(min_separation_m.map_or(d, |m| m.min(d)));
-                collisions += usize::from(d < COLLISION_M && !*was);
+                *min_separation_m = Some(min_separation_m.map_or(d, |m| m.min(d)));
+                if d < COLLISION_M && !*was {
+                    *collisions += 1;
+                    drone_collisions[i] += 1;
+                    drone_collisions[j] += 1;
+                }
                 *was = d < COLLISION_M;
             }
         }
@@ -465,13 +612,13 @@ pub fn run(
         }
 
         // ended sorties
-        let last_round = t == s.t_max_s.ceil() as u64;
+        let last_round = t == end_t;
         for (i, u) in units.iter_mut().enumerate() {
             let Some(f) = u.flying.take_if(|f| f.env.done() || last_round) else {
                 continue;
             };
             let r = f.env.record();
-            breaches += r.breaches;
+            *breaches += r.breaches;
             breach_details.extend(r.breach_details.iter().map(|b| {
                 format!(
                     "{} {} at sortie second {:.0}",
@@ -494,9 +641,11 @@ pub fn run(
         }
         p_t.push(covered.iter().filter(|&&c| c).count() as f64 / covered.len() as f64);
 
+        // a cell a diverted drone claimed needs no new drone
+        orphans.retain(|&(c, _)| !claimed[c]);
+
         // peer links: one beacon per pair per round
-        let mut links = vec![vec![false; n]; n];
-        for (&(i, j), ch) in pairs.iter().zip(&mut channels) {
+        for (&(i, j), ch) in pairs.iter().zip(channels) {
             let cut = [i, j].iter().any(|&k| {
                 units[k]
                     .faults
@@ -507,7 +656,7 @@ pub fn run(
             let heard = !ch.receive(t as f64).is_empty() && !out;
             links[i][j] = heard;
             links[j][i] = heard;
-            ch.send(t as f64, &[1], out, &mut rng);
+            ch.send(t as f64, &[1], out, rng);
         }
 
         let mut won = Vec::new();
@@ -538,7 +687,7 @@ pub fn run(
                 })
                 .collect();
             let open: Vec<usize> = orphans.iter().map(|o| o.0).collect();
-            won = auction(&open, &s.cells, &bidders, &links, |i, new| {
+            won = auction(&open, &s.cells, &bidders, links, |i, new| {
                 let mut cells = [spare[i].queue.as_slice(), new].concat();
                 cells.sort_unstable();
                 sw.fits(i, &spare[i], &cells, t)
@@ -548,7 +697,7 @@ pub fn run(
             units[drone].queue.push(cell);
             let k = orphans.iter().position(|o| o.0 == cell).expect("an orphan");
             let (_, since) = orphans.remove(k);
-            max_wait = max_wait.max((t - since) as u32 + 1);
+            *max_wait = (*max_wait).max((t - since) as u32 + 1);
             ledger.push(LedgerEvent::Assigned {
                 t_s: t,
                 cell,
@@ -559,34 +708,38 @@ pub fn run(
         let idle = units
             .iter()
             .all(|u| u.flying.is_none() && (u.down || u.queue.is_empty()));
-        stalled = if idle && won.is_empty() {
-            stalled + 1
+        *stalled = if idle && won.is_empty() {
+            *stalled + 1
         } else {
             0
         };
-        if idle && won.is_empty() && (orphans.is_empty() || !options.recovery) {
-            break;
-        }
-        if stalled >= GIVE_UP_ROUNDS {
-            break;
-        }
+        *finished = last_round
+            || (idle && won.is_empty() && (orphans.is_empty() || !options.recovery))
+            || *stalled >= GIVE_UP_ROUNDS;
+        Ok(verdicts)
     }
 
-    Ok(Outcome {
-        p: p_t.last().copied().unwrap_or(0.0),
-        p_t,
-        covered,
-        claimed,
-        breaches,
-        breach_details,
-        min_separation_m,
-        collisions,
-        ledger,
-        unassigned: orphans.iter().map(|o| o.0).collect(),
-        refused,
-        max_reassign_rounds: max_wait,
-        per_drone: units.iter().map(|u| (u.sorties, u.energy_wh)).collect(),
-    })
+    fn outcome(&self) -> Outcome {
+        Outcome {
+            p: self.p_t.last().copied().unwrap_or(0.0),
+            p_t: self.p_t.clone(),
+            covered: self.covered.clone(),
+            claimed: self.claimed.clone(),
+            breaches: self.breaches,
+            breach_details: self.breach_details.clone(),
+            min_separation_m: self.min_separation_m,
+            collisions: self.collisions,
+            ledger: self.ledger.clone(),
+            unassigned: self.orphans.iter().map(|o| o.0).collect(),
+            refused: self.refused.clone(),
+            max_reassign_rounds: self.max_wait,
+            per_drone: self
+                .units
+                .iter()
+                .map(|u| (u.sorties, u.energy_wh))
+                .collect(),
+        }
+    }
 }
 
 /// Raw INTERFACE-01 §5 record: the matched no-fault run, the no-recovery and
@@ -600,6 +753,29 @@ pub fn record(
     seed: u64,
     layout_id: &str,
 ) -> Result<RunRecord, String> {
+    let rec = run(s, faults, seed, Options::default())?;
+    let per_drone = per_drone(s, &rec);
+    assemble(s, faults, seed, layout_id, "baseline", &rec, per_drone)
+}
+
+fn per_drone(s: &SwarmScenario, rec: &Outcome) -> Vec<Value> {
+    s.drones
+        .iter()
+        .zip(&rec.per_drone)
+        .map(|(d, &(sorties, wh))| json!({ "id": d.id, "sorties": sorties, "energy_left_wh": wh }))
+        .collect()
+}
+
+/// The matched runs around one recovery run `rec`.
+fn assemble(
+    s: &SwarmScenario,
+    faults: &FaultSchedule,
+    seed: u64,
+    layout_id: &str,
+    arm: &str,
+    rec: &Outcome,
+    per_drone: Vec<Value>,
+) -> Result<RunRecord, String> {
     let none = FaultSchedule {
         id: "none".into(),
         held_out: false,
@@ -611,7 +787,6 @@ pub fn record(
     };
     let pre = run(s, &none, seed, Options::default())?;
     let dmg = run(s, faults, seed, abandon)?;
-    let rec = run(s, faults, seed, Options::default())?;
     let mut breaches = pre.breaches + dmg.breaches + rec.breaches;
     let mut p_minus_i = std::collections::BTreeMap::new();
     for (i, d) in s.drones.iter().enumerate() {
@@ -638,8 +813,9 @@ pub fn record(
         schedule_id: faults.id.clone(),
         seed,
         layout_id: layout_id.into(),
-        arm: "baseline".into(),
+        arm: arm.into(),
         engine_version: droneos_engine::ENGINE_VERSION.into(),
+        interface_version: droneos_metrics::INTERFACE_VERSION.into(),
         p: rec.p,
         p_pre: pre.p,
         p_dmg: dmg.p,
@@ -651,12 +827,7 @@ pub fn record(
         },
         p_minus_i,
         breaches: u32::try_from(breaches).unwrap_or(u32::MAX),
-        per_drone: s
-            .drones
-            .iter()
-            .zip(&rec.per_drone)
-            .map(|(d, &(sorties, wh))| json!({ "id": d.id, "sorties": sorties, "energy_left_wh": wh }))
-            .collect(),
+        per_drone,
         telemetry_path: String::new(),
     })
 }

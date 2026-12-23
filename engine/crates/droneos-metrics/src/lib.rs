@@ -9,6 +9,9 @@ use serde_json::Value;
 
 pub const METRICS_VERSION: &str = "provisional-0";
 
+/// Version of `docs/INTERFACE-01-neurogenesis.md`, recorded in every RunRecord.
+pub const INTERFACE_VERSION: &str = "0.4.0-draft";
+
 /// Performance curves of the matched null, no-recovery and recovery runs.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -29,6 +32,7 @@ pub struct RunRecord {
     pub layout_id: String,
     pub arm: String,
     pub engine_version: String,
+    pub interface_version: String,
     /// Performance with recovery (`P_H`).
     #[serde(rename = "P")]
     pub p: f64,

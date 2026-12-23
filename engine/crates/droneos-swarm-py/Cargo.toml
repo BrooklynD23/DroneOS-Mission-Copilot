@@ -1,0 +1,24 @@
+[package]
+name = "droneos-swarm-py"
+description = "PyO3 wheel `droneos_swarm`: the swarm environment (TIER A SIM). Simulation only, no training code."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "droneos_swarm"
+crate-type = ["cdylib"]
+
+[dependencies]
+# renamed: this cdylib is itself called droneos_swarm (the Python module name)
+swarm = { package = "droneos-swarm", path = "../droneos-swarm" }
+droneos-engine = { path = "../droneos-engine", default-features = false }
+droneos-harness = { path = "../droneos-harness" }
+droneos-metrics = { path = "../droneos-metrics" }
+droneos-sim = { path = "../droneos-sim" }
+pyo3.workspace = true
+rayon = "=1.12.0"
+serde.workspace = true
+serde_json.workspace = true

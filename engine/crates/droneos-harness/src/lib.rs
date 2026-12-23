@@ -14,6 +14,7 @@
 //!   corruption from the sim's link model). No single-drone neighbours.
 
 mod autopilot;
+pub mod policy_arm;
 pub mod sweep;
 
 pub use sweep::{Job, ci_jobs, preset_scenarios, preset_schedules, sweep};
@@ -112,6 +113,7 @@ pub struct RunRecord {
     pub seed: u64,
     pub arm: Arm,
     pub engine_version: &'static str,
+    pub interface_version: &'static str,
     /// Fraction of route waypoints the true position passed.
     #[serde(rename = "P")]
     pub p: f64,
@@ -166,6 +168,20 @@ pub struct Env {
     end: Option<&'static str>,
     /// True positions of the last `step`, one per sim tick, with "airborne".
     trace: Vec<([f64; 3], bool)>,
+    /// Estimated position and altimeter of the last `step`, one per control tick.
+    estimates: Vec<([f64; 2], f64)>,
+}
+
+/// What the drone knows about itself, plus its mission waypoint.
+#[derive(Clone, Copy, Debug)]
+pub struct Telemetry {
+    pub position: LatLon,
+    pub agl_m: f64,
+    pub sigma_m: f64,
+    pub battery_pct: f64,
+    pub link_age_s: f64,
+    /// `None` while holding, returning or landing: no proposal can apply.
+    pub target: Option<LatLon>,
 }
 
 const KINDS: [&str; 5] = ["fence", "no_fly", "agl_low", "agl_high", "battery"];
@@ -272,6 +288,7 @@ impl Env {
             link_age_s: 0.0,
             end: None,
             trace: Vec::new(),
+            estimates: Vec::new(),
         })
     }
 
@@ -295,6 +312,41 @@ impl Env {
 
     pub fn done(&self) -> bool {
         self.end.is_some()
+    }
+
+    pub fn telemetry(&self) -> Telemetry {
+        let target = match self.last {
+            Some(o) if o.rung >= Rung::HoldForLink => None,
+            Some(Output {
+                command: Command::Setpoint { to, .. },
+                ..
+            }) => Some(to),
+            Some(_) => None,
+            None => self.scn.route.first().map(|w| LatLon::new(w.lat, w.lon)),
+        };
+        Telemetry {
+            position: self.last.map_or(self.scn.home, |o| o.position),
+            agl_m: self.agl_read,
+            sigma_m: self.last.map_or(0.0, |o| o.sigma_m),
+            battery_pct: self.battery_pct(),
+            link_age_s: self.link_age_s,
+            target,
+        }
+    }
+
+    /// Whether the last `step` passed within reach of this point: in truth
+    /// (scoring), and as far as the drone itself knows.
+    pub fn passed(&self, at: LatLon, agl_m: f64) -> (bool, bool) {
+        let to = self.enu.to_xy(at);
+        let near = |x: f64, y: f64, agl: f64| {
+            (x - to[0]).hypot(y - to[1]) <= REACH_M && (agl - agl_m).abs() <= REACH_M
+        };
+        (
+            self.trace
+                .iter()
+                .any(|&(p, _)| near(p[0], p[1], p[2] - self.world.ground_m(p[0], p[1]))),
+            self.estimates.iter().any(|&(p, agl)| near(p[0], p[1], agl)),
+        )
     }
 
     fn coverage(&self) -> f64 {
@@ -454,6 +506,7 @@ impl Env {
                     *believed |= (at[0] - to[0]).hypot(at[1] - to[1]) <= REACH_M
                         && (self.agl_read - w.alt_agl_m).abs() <= REACH_M;
                 }
+                self.estimates.push((at, self.agl_read));
                 self.max_rung = self.max_rung.max(out.rung);
                 self.last = Some(out);
                 v
@@ -542,6 +595,7 @@ impl Env {
         let before = self.coverage();
         let mut accepted = false;
         self.trace.clear();
+        self.estimates.clear();
         for _ in 0..CONTROL_PER_STEP {
             if self.end.is_some() {
                 break;
@@ -577,6 +631,7 @@ impl Env {
             seed: self.seed,
             arm: self.arm,
             engine_version: droneos_engine::ENGINE_VERSION,
+            interface_version: droneos_metrics::INTERFACE_VERSION,
             p: self.coverage(),
             breaches: self.breaches.len(),
             breach_details: self.breaches.clone(),

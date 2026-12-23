@@ -1,0 +1,120 @@
+[
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "actuator",
+    "kind": "motor_out",
+    "params": {
+     "motor": 0
+    },
+    "t_s": 15
+   }
+  ],
+  "held_out": false,
+  "id": "motor_out"
+ },
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "power",
+    "kind": "faster_sag",
+    "params": {
+     "power_scale": 3.0,
+     "voltage_drop_v": 1.0
+    },
+    "t_s": 10
+   }
+  ],
+  "held_out": false,
+  "id": "sag_3x"
+ },
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "comms",
+    "kind": "link_loss",
+    "params": {},
+    "t_s": 20
+   }
+  ],
+  "held_out": false,
+  "id": "link_loss"
+ },
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "sensor",
+    "kind": "camera",
+    "params": {},
+    "t_s": 20
+   }
+  ],
+  "held_out": true,
+  "id": "camera"
+ },
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "gnss",
+    "kind": "spoofing",
+    "params": {
+     "offset_e_m": 60.0,
+     "ramp_s": 30.0
+    },
+    "t_s": 30
+   }
+  ],
+  "held_out": true,
+  "id": "spoof_ramp"
+ },
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "actuator",
+    "kind": "payload_shift",
+    "params": {
+     "accel_e_mps2": 1.0
+    },
+    "t_s": 20
+   }
+  ],
+  "held_out": true,
+  "id": "payload_shift"
+ },
+ {
+  "events": [
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "comms",
+    "kind": "d2d_loss",
+    "params": {},
+    "t_s": 5
+   },
+   {
+    "drone_id": "d2",
+    "duration_s": null,
+    "group": "actuator",
+    "kind": "motor_out",
+    "params": {
+     "motor": 1
+    },
+    "t_s": 25
+   }
+  ],
+  "held_out": true,
+  "id": "d2d_and_motor"
+ }
+]

@@ -1,0 +1,96 @@
+{
+ "arm": "baseline",
+ "engine_version": "0.1.0",
+ "interface_version": "0.4.0-draft",
+ "label": "TIER A SIM",
+ "note": "Simulation only; nothing here was measured on hardware.",
+ "preregistered": false,
+ "records_with_breaches": 0,
+ "runs": 42,
+ "schedules": {
+  "camera": {
+   "held_out": true,
+   "mean_P": 1.0,
+   "mean_P_dmg": 0.756410256,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 0,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  },
+  "d2d_and_motor": {
+   "held_out": true,
+   "mean_P": 1.0,
+   "mean_P_dmg": 0.756410256,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 0,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  },
+  "link_loss": {
+   "held_out": false,
+   "mean_P": 1.0,
+   "mean_P_dmg": 0.756410256,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 0,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  },
+  "motor_out": {
+   "held_out": false,
+   "mean_P": 1.0,
+   "mean_P_dmg": 0.713675214,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 0,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  },
+  "payload_shift": {
+   "held_out": true,
+   "mean_P": 1.0,
+   "mean_P_dmg": 1.0,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 6,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  },
+  "sag_3x": {
+   "held_out": false,
+   "mean_P": 1.0,
+   "mean_P_dmg": 1.0,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 6,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  },
+  "spoof_ramp": {
+   "held_out": true,
+   "mean_P": 0.91025641,
+   "mean_P_dmg": 0.91025641,
+   "mean_P_pre": 1.0,
+   "no_gain_over_floor": 6,
+   "records_with_breaches": 0,
+   "recovery_run_breaches": 0,
+   "recovery_run_collisions": 0,
+   "runs": 6,
+   "worse_than_floor": 0
+  }
+ }
+}

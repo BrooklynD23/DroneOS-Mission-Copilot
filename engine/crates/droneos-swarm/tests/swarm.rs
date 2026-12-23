@@ -221,6 +221,7 @@ fn deterministic_and_record_is_metrics_compatible() {
     let faults = motor_out("d1", 20.0);
     let a = record(&s, &faults, 3, "l0").unwrap();
     assert_eq!(a, record(&s, &faults, 3, "l0").unwrap());
+    assert_eq!(a.interface_version, droneos_metrics::INTERFACE_VERSION);
     assert_eq!(a.p_minus_i.len(), 3);
     assert_eq!(a.p_t.pre.len(), a.p_t.rec.len());
     assert_eq!(a.p_t.pre.len(), a.p_t.dmg.len());
@@ -318,5 +319,21 @@ fn reassignment_uses_the_estimate_not_the_truth() {
             .any(|e| matches!(e, LedgerEvent::Orphaned { .. })),
         "nothing the drones believe covered may be reassigned: {:?}",
         o.ledger
+    );
+}
+
+/// The stepwise episode is the same simulation as `record`.
+#[test]
+fn an_untouched_episode_with_recovery_is_the_baseline_record() {
+    let s = quad(scenario(0, 3));
+    let faults = motor_out("d1", 20.0);
+    let mut e = Episode::new(s.clone(), faults.clone(), 3, "l0", true).unwrap();
+    assert!(e.record(None).is_err(), "not done yet");
+    while !e.done() {
+        e.step(&[]).unwrap();
+    }
+    assert_eq!(
+        e.record(None).unwrap(),
+        record(&s, &faults, 3, "l0").unwrap()
     );
 }

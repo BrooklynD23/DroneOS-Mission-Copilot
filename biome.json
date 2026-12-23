@@ -20,6 +20,7 @@
       "!engine/fixtures",
       "!public/replays",
       "!public/sites",
+      "!public/experiments",
       "!coverage",
       "!playwright-report",
       "!test-results",

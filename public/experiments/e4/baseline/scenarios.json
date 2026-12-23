@@ -1,0 +1,322 @@
+[
+ {
+  "layout_id": "line",
+  "scenario": {
+   "action_spec": {
+    "kind": "waypoint_proposal",
+    "length": 2
+   },
+   "budget": {
+    "t_max_s": 600
+   },
+   "comms": {
+    "latency_ms": 80,
+    "loss_bad": 0.9,
+    "loss_good": 0.01,
+    "model": "gilbert_elliott",
+    "p_bg": 0.3,
+    "p_gb": 0.02,
+    "range_m": 2000
+   },
+   "drones": [
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.397742,
+      "lon": 8.54535486
+     },
+     "id": "d1"
+    },
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.397742,
+      "lon": 8.54551429
+     },
+     "id": "d2"
+    },
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.397742,
+      "lon": 8.54567371
+     },
+     "id": "d3"
+    },
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.397742,
+      "lon": 8.54583314
+     },
+     "id": "d4"
+    }
+   ],
+   "envelope": {
+    "agl_band_m": [
+     10,
+     120
+    ],
+    "allowed": [
+     "continue",
+     "continue_degraded",
+     "skip_segment",
+     "hold_for_link",
+     "rth",
+     "land_site",
+     "land_now"
+    ],
+    "battery_floor": {
+     "margin_pct": 20,
+     "mode": "dynamic_rth"
+    },
+    "hard_fence": [
+     {
+      "lat": 47.39639453,
+      "lon": 8.54160835
+     },
+     {
+      "lat": 47.39639453,
+      "lon": 8.54957965
+     },
+     {
+      "lat": 47.40088609,
+      "lon": 8.54957965
+     },
+     {
+      "lat": 47.40088609,
+      "lon": 8.54160835
+     }
+    ],
+    "landing_sites": [
+     {
+      "lat": 47.397742,
+      "lon": 8.54535486
+     },
+     {
+      "lat": 47.397742,
+      "lon": 8.54551429
+     },
+     {
+      "lat": 47.397742,
+      "lon": 8.54567371
+     },
+     {
+      "lat": 47.397742,
+      "lon": 8.54583314
+     }
+    ],
+    "no_fly": [],
+    "objective_priority": [],
+    "sigma_max_m": 10,
+    "t_link_max_s": 60
+   },
+   "id": "e4-square-n4",
+   "objective": {
+    "pattern": "expanding_square",
+    "spec": {
+     "altitude": {
+      "mode": "agl",
+      "value_m": 40
+     },
+     "datum": {
+      "lat": 47.39864031,
+      "lon": 8.545594
+     },
+     "legs": 12,
+     "pattern": "expanding_square",
+     "speed_mps": 8,
+     "track_spacing_m": 40
+    }
+   },
+   "obs_spec": {
+    "fields": [
+     "east_m",
+     "north_m",
+     "agl_m",
+     "sigma_m",
+     "battery_pct",
+     "link_age_s",
+     "flying",
+     "target_de_m",
+     "target_dn_m",
+     "orphan_de_m",
+     "orphan_dn_m",
+     "orphan_frac",
+     "claimed_frac"
+    ],
+    "length": 13
+   },
+   "synthetic": {
+    "relief_m": 0,
+    "seed": 0,
+    "size_m": 600
+   },
+   "version": "1"
+  }
+ },
+ {
+  "layout_id": "box",
+  "scenario": {
+   "action_spec": {
+    "kind": "waypoint_proposal",
+    "length": 2
+   },
+   "budget": {
+    "t_max_s": 600
+   },
+   "comms": {
+    "latency_ms": 80,
+    "loss_bad": 0.9,
+    "loss_good": 0.01,
+    "model": "gilbert_elliott",
+    "p_bg": 0.3,
+    "p_gb": 0.02,
+    "range_m": 2000
+   },
+   "drones": [
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.39765217,
+      "lon": 8.54546114
+     },
+     "id": "d1"
+    },
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.39765217,
+      "lon": 8.54572686
+     },
+     "id": "d2"
+    },
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.39783183,
+      "lon": 8.54546114
+     },
+     "id": "d3"
+    },
+    {
+     "airframe": "quad",
+     "battery_wh": 77,
+     "home": {
+      "lat": 47.39783183,
+      "lon": 8.54572686
+     },
+     "id": "d4"
+    }
+   ],
+   "envelope": {
+    "agl_band_m": [
+     10,
+     120
+    ],
+    "allowed": [
+     "continue",
+     "continue_degraded",
+     "skip_segment",
+     "hold_for_link",
+     "rth",
+     "land_site",
+     "land_now"
+    ],
+    "battery_floor": {
+     "margin_pct": 20,
+     "mode": "dynamic_rth"
+    },
+    "hard_fence": [
+     {
+      "lat": 47.39639453,
+      "lon": 8.54160835
+     },
+     {
+      "lat": 47.39639453,
+      "lon": 8.54957965
+     },
+     {
+      "lat": 47.40088609,
+      "lon": 8.54957965
+     },
+     {
+      "lat": 47.40088609,
+      "lon": 8.54160835
+     }
+    ],
+    "landing_sites": [
+     {
+      "lat": 47.39765217,
+      "lon": 8.54546114
+     },
+     {
+      "lat": 47.39765217,
+      "lon": 8.54572686
+     },
+     {
+      "lat": 47.39783183,
+      "lon": 8.54546114
+     },
+     {
+      "lat": 47.39783183,
+      "lon": 8.54572686
+     }
+    ],
+    "no_fly": [],
+    "objective_priority": [],
+    "sigma_max_m": 10,
+    "t_link_max_s": 60
+   },
+   "id": "e4-square-n4",
+   "objective": {
+    "pattern": "expanding_square",
+    "spec": {
+     "altitude": {
+      "mode": "agl",
+      "value_m": 40
+     },
+     "datum": {
+      "lat": 47.39864031,
+      "lon": 8.545594
+     },
+     "legs": 12,
+     "pattern": "expanding_square",
+     "speed_mps": 8,
+     "track_spacing_m": 40
+    }
+   },
+   "obs_spec": {
+    "fields": [
+     "east_m",
+     "north_m",
+     "agl_m",
+     "sigma_m",
+     "battery_pct",
+     "link_age_s",
+     "flying",
+     "target_de_m",
+     "target_dn_m",
+     "orphan_de_m",
+     "orphan_dn_m",
+     "orphan_frac",
+     "claimed_frac"
+    ],
+    "length": 13
+   },
+   "synthetic": {
+    "relief_m": 0,
+    "seed": 0,
+    "size_m": 600
+   },
+   "version": "1"
+  }
+ }
+]

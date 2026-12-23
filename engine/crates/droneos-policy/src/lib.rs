@@ -186,6 +186,10 @@ impl Policy {
         self.layers[0].inputs
     }
 
+    pub fn output_len(&self) -> usize {
+        self.layers[self.layers.len() - 1].out
+    }
+
     /// One proposal per node. `neighbours[i]` lists the nodes `i` hears from
     /// (ignored by `mlp`, but still checked).
     pub fn propose(

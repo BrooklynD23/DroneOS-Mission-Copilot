@@ -30,6 +30,7 @@ def test_round_trip_is_deterministic() -> None:
 
     last, total, record = _fly(env)
     assert record["label"] == "TIER A SIM"
+    assert record["interface_version"] == "0.4.0-draft"
     assert record["scenario_id"] == "flat-hex"
     assert record["schedule_id"] == "none"
     assert record["seed"] == 1

@@ -9,8 +9,14 @@ publish.workspace = true
 
 [dependencies]
 droneos-engine = { path = "../droneos-engine", default-features = false }
+droneos-metrics = { path = "../droneos-metrics" }
 droneos-onboard = { path = "../droneos-onboard" }
+droneos-policy = { path = "../droneos-policy" }
 droneos-sim = { path = "../droneos-sim" }
 rayon = "=1.12.0"
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+# a dev-only cycle: the learned arm is tested in the swarm loop
+droneos-swarm = { path = "../droneos-swarm" }

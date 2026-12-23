@@ -1,4 +1,4 @@
-// INTERFACE-01 §5 data shapes (version 0.3.0-draft). Exported to schemas/interface-01/.
+// INTERFACE-01 §5 data shapes (version 0.4.0-draft). Exported to schemas/interface-01/.
 import { z } from "zod";
 import { Envelope } from "./envelope";
 import { LatLon } from "./geo";
@@ -118,8 +118,10 @@ export const RunRecord = z
     schedule_id: id,
     seed: count,
     layout_id: id,
-    arm: z.string().regex(/^(baseline|learned:[0-9a-f]{64})$/),
+    // external: proposals from an API caller without a pinned policy file
+    arm: z.string().regex(/^(baseline|external|learned:[0-9a-f]{64})$/),
     engine_version: z.string().min(1),
+    interface_version: z.string().min(1),
     P: probability,
     P_pre: probability,
     P_dmg: probability,
