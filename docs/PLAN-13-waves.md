@@ -4,7 +4,7 @@ Same rules as [PLAN-02](PLAN-02-waves.md): waves run in order through `.claude/w
 
 **Running it:** WAVE-07 is `blocked-human` (HUMAN-02), so start the loop at 8: `Workflow({name:'loop-build', args:{from:8}})`. WAVE-17 is the only new wave with a human prerequisite (HUMAN-04, Docker/WSL2 for PX4).
 
-Common gate core for WAVE-08+: `pnpm lint && pnpm test && pnpm build && uv run --project sim pytest -q sim/tests && (cd engine && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)`.
+Common gate core for WAVE-08+: `pnpm lint && pnpm test && pnpm build && uv run --project sim pytest -q sim/tests && (cd engine && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace)`.
 
 | Wave | Track | Goal | Parallel tasks | Depends on | Gate extras | Est. h |
 |---|---|---|---|---|---|---|
@@ -51,3 +51,38 @@ The loop runs waves in number order, so WAVE-14 runs after WAVE-13 even though i
 | GenAI / API | LLM spec, E1, API v2 (T11.1, T11.2) |
 | Frontend | MapLibre, three.js, research UI (WAVE-12, 18) |
 | Swarm research | INTERFACE-01, swarm research API (T15.3, WAVE-16) |
+
+---
+
+## Added 2026-12-24: mountain missions, WAVE-19…25
+
+Appended; nothing above was changed by this section. Source: the owner's scope decisions of 2026-12-24 (Studio HQ `docs/design/DECISIONS.md`, last sections). Facts and evidence: airframe-twin `docs/EXPLORATION.md`, `docs/WEATHER.md`, `docs/PROTOCOL.md`. No hours are estimated. Revised the same day after two rounds of independent review.
+
+**Split of work:** DroneOS keeps maps, 3D, planning, simulation, swarm, replay and the clue finder. Airframe Twin keeps drone files, performance (trip time in wind included), weather data, the go / no-go rule and the shared messages. Nothing is built twice.
+
+| Wave | Goal | Parallel tasks | Depends on | Gate extras |
+|---|---|---|---|---|
+| [WAVE-19](WAVE-19-mountain-routes.md) | Baldy in the app: why straight home fails, and the fix. Plan only | T19.1 | 16 | four known answers; e2e |
+| [WAVE-20](WAVE-20-weather.md) | The weather decision on screen, in the report and in every export | T20.1 load and show · T20.2 mark in the file | 19, airframe-twin 01, HUMAN-10 | e2e reads the downloaded file |
+| [WAVE-21](WAVE-21-fly-the-mountain.md) | Fly the mountain in the physics simulator, in a chosen wind | T21.1 | 19 | 30 runs recorded as flyable or not; old records unchanged |
+| [WAVE-22](WAVE-22-handover.md) | Land, hand over, come home; drone, base station, beacon | T22.1 second message reader · T22.2 mission · T22.3 landing places | 20, 21, airframe-twin 02, HUMAN-13 | 50 runs without a rule finding |
+| [WAVE-23](WAVE-23-possible-match.md) | "Possible match" for gear and colours, human decides | T23.1 made-up pictures · T23.2 finders · T23.3 review | 19 | held-back pictures; word check |
+| [WAVE-24](WAVE-24-search-score.md) | A team against one drone, an honest score | T24.1 tracks · T24.2 join and score | 16, 21, 23 | 30 pairs; losing is allowed |
+| [WAVE-25](WAVE-25-case-studies.md) | Public cases as scenarios | T25.1 | 22, HUMAN-12 | 30 runs per case |
+
+**Running it:** WAVE-07 and WAVE-17 stay blocked on their own human steps and are not needed here. Start with `Workflow({name:'loop-build', args:{from:19, to:19}})`. The loop goes in number order and stops at WAVE-20 until HUMAN-10 is done; WAVE-21 and 23 do not need it and can be started with `from`/`to`.
+
+**Rust tasks in parallel:** `uv run` rebuilds the Rust packages, so a half-finished Rust task can break a Python task beside it. Where a wave has both, a Python failure during a Rust task is run again after it, before it counts.
+
+**Limits that stay (PLAN-10 §5):** simulation only; no tracking, pursuit or targeting; no release in flight; no detection of people. A beacon announces itself; a clue is an object.
+
+**Unchanged:** INTERFACE-01 schemas, `RunRecord`, `Envelope`, EXP-04 and its baseline. HUMAN-10 adds a dated note to INTERFACE-01; no agent edits it.
+
+**Put off on purpose:** wind in DroneOS's flight time; a way-home option in the route compiler; the weather model's note on screen; hazards and beacon symbols found by camera; the two cases without data.
+
+| Doc | Needed before | Blocks a code wave? |
+|---|---|---|
+| [HUMAN-10](HUMAN-10-shared-files.md) Approve the shared weather files | WAVE-20 | Yes |
+| [HUMAN-13](HUMAN-13-shared-messages.md) Approve the shared messages | WAVE-22 | Yes |
+| [HUMAN-11](HUMAN-11-baldy-extras.md) Wilderness boundary, aerial photo | nothing | No |
+| [HUMAN-12](HUMAN-12-choose-cases.md) Choose cases, read the sources | WAVE-25 | Yes |

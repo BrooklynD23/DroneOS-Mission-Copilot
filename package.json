@@ -13,7 +13,7 @@
     "schema:export": "tsx scripts/export-schema.ts",
     "replays:synth": "tsx scripts/synth-replays.ts",
     "engine:build": "bash scripts/build-engine.sh",
-    "engine:test": "cd engine && cargo test"
+    "engine:test": "cd engine && cargo test --workspace"
   },
   "engines": {
     "node": ">=24 <25"
