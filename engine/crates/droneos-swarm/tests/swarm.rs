@@ -366,3 +366,49 @@ fn claims_reach_another_drone_only_over_a_link() {
     assert!(cut.iter().all(|&f| f < 0.6 * all), "{cut:?} of {all}");
     assert!(cut.iter().sum::<f32>() > 0.9 * all, "{cut:?} of {all}");
 }
+
+/// WAVE-24: wind is opt-in. Without it the committed E4 baseline records are
+/// still what the simulator produces. Every 5th record here (9 of 42, both
+/// layouts); `sim/tests/test_e4_baseline.py` checks all of them byte for byte.
+#[test]
+fn without_wind_the_e4_baseline_records_are_unchanged() {
+    let dir = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../public/experiments/e4/baseline"
+    );
+    let read = |f: &str| std::fs::read_to_string(format!("{dir}/{f}")).unwrap();
+    let layouts: Vec<serde_json::Value> = serde_json::from_str(&read("scenarios.json")).unwrap();
+    let schedules: Vec<FaultSchedule> = serde_json::from_str(&read("schedules.json")).unwrap();
+    assert_eq!(Options::default().wind, None);
+    let records = read("records.jsonl");
+    records
+        .lines()
+        .step_by(5)
+        .collect::<Vec<_>>()
+        .into_par_iter()
+        .for_each(|line| {
+            let want: droneos_metrics::RunRecord = serde_json::from_str(line).unwrap();
+            let layout = layouts
+                .iter()
+                .find(|l| l["layout_id"] == want.layout_id.as_str())
+                .unwrap();
+            let s = scenario_from_json(&layout["scenario"].to_string(), None).unwrap();
+            let f = schedules.iter().find(|f| f.id == want.schedule_id).unwrap();
+            let got = record(&s, f, want.seed, &want.layout_id).unwrap();
+            // the committed file holds floats rounded to 9 places
+            assert_eq!(
+                rounded(serde_json::to_value(got).unwrap()),
+                rounded(serde_json::to_value(want).unwrap())
+            );
+        });
+}
+
+fn rounded(v: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match v {
+        Value::Number(n) if n.is_f64() => ((n.as_f64().unwrap() * 1e9).round() / 1e9).into(),
+        Value::Array(a) => a.into_iter().map(rounded).collect(),
+        Value::Object(o) => o.into_iter().map(|(k, v)| (k, rounded(v))).collect(),
+        other => other,
+    }
+}

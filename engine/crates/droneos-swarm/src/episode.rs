@@ -45,6 +45,7 @@ impl Episode {
         let options = Options {
             recovery,
             removed: None,
+            wind: None,
         };
         Ok(Self {
             counts: vec![[0; 2]; s.drones.len()],

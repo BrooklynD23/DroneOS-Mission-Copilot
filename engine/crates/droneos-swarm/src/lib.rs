@@ -36,7 +36,7 @@ use droneos_engine::envelope::Envelope;
 use droneos_engine::geo::{Enu, LatLon, haversine_m};
 use droneos_engine::mission_v2::{Action, EngineWaypoint};
 use droneos_engine::terrain::Terrain;
-use droneos_harness::{AirframeKind, Arm, Env, Scenario, Waypoint};
+use droneos_harness::{AirframeKind, Arm, Env, Extras, Scenario, Waypoint, Wind};
 use droneos_metrics::{Curves, RunRecord};
 use droneos_onboard::Airframe;
 use droneos_onboard::replanner::{Request, Segment, replan};
@@ -96,6 +96,9 @@ pub struct Options {
     pub recovery: bool,
     /// Single-unit ablation: this drone never launches.
     pub removed: Option<usize>,
+    /// Replaces the sim's assumed wind, in every sortie and in the preflight
+    /// check. The sortie check against the energy left does not know it.
+    pub wind: Option<Wind>,
 }
 
 impl Default for Options {
@@ -103,6 +106,7 @@ impl Default for Options {
         Self {
             recovery: true,
             removed: None,
+            wind: None,
         }
     }
 }
@@ -154,6 +158,16 @@ struct Unit {
     flying: Option<Sortie>,
     down: bool,
     sorties: u32,
+}
+
+/// How a sortie ended, in the words of `tracks/0.1`.
+fn ended(end: &str) -> &'static str {
+    match end {
+        "landed_home" => "home",
+        "landed_site" => "site",
+        "landed_elsewhere" => "elsewhere",
+        _ => "airborne",
+    }
 }
 
 struct Swarm<'a> {
@@ -284,9 +298,19 @@ fn seeded(parts: &[u64]) -> u64 {
 /// deliver, the ground link must be alive and no motor may be out (as in the
 /// harness, motor health is assumed known). Read from the sensors of a drone
 /// that has sat at home since the swarm started, under the unshifted faults.
-fn preflight(s: &SwarmScenario, i: usize, u: &Unit, t_s: u64, seed: u64) -> bool {
+fn preflight(
+    s: &SwarmScenario,
+    i: usize,
+    u: &Unit,
+    t_s: u64,
+    seed: u64,
+    wind: Option<Wind>,
+) -> bool {
     let home = s.drones[i].home;
     let mut world = World::noisy(home, s.terrain.clone());
+    if let Some(wind) = wind {
+        world.wind = wind;
+    }
     world.faults = shifted(&u.faults, 0.0);
     let mut rng = Rng::new(seed);
     let mut state = State::new(Arc::new(world), [0.0; 3], &mut rng);
@@ -363,6 +387,8 @@ struct Sim {
     stalled: u64,
     next_launch: u64,
     refused: Vec<usize>,
+    /// Per drone: how its last sortie ended. One that never launched is home.
+    ends: Vec<&'static str>,
     t: u64,
     finished: bool,
 }
@@ -469,6 +495,7 @@ impl Sim {
             stalled: 0,
             next_launch: 0,
             refused: Vec::new(),
+            ends: vec!["home"; n],
             t: 0,
             finished: false,
         })
@@ -510,6 +537,7 @@ impl Sim {
             stalled,
             next_launch,
             refused,
+            ends,
             t,
             finished,
         } = self;
@@ -549,7 +577,7 @@ impl Sim {
                 events: shifted(&u.faults, t as f64),
             };
             let env_seed = seeded(&[seed, i as u64, u64::from(u.sorties)]);
-            if !preflight(s, i, u, t, seeded(&[env_seed, 1])) {
+            if !preflight(s, i, u, t, seeded(&[env_seed, 1]), options.wind) {
                 u.down = true;
                 refused.push(i);
                 for cell in cells {
@@ -563,7 +591,16 @@ impl Sim {
                 continue;
             }
             u.flying = Some(Sortie {
-                env: Env::new(&scn, &schedule, env_seed, Arm::Onboard)?,
+                env: Env::with_extras(
+                    &scn,
+                    &schedule,
+                    env_seed,
+                    Arm::Onboard,
+                    Extras {
+                        wind: options.wind,
+                        ..Extras::default()
+                    },
+                )?,
                 cells,
             });
             u.sorties += 1;
@@ -632,6 +669,7 @@ impl Sim {
                 continue;
             };
             let r = f.env.record();
+            ends[i] = ended(r.end);
             *breaches += r.breaches;
             breach_details.extend(r.breach_details.iter().map(|b| {
                 format!(
@@ -765,6 +803,118 @@ impl Sim {
     }
 }
 
+/// One second of one drone, true position.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct TrackPoint {
+    pub t_s: f64,
+    pub lat: f64,
+    pub lon: f64,
+    /// Above the ground under the drone.
+    pub height_m: f64,
+    pub flying: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SearchArm {
+    Team,
+    /// The first drone of the scenario, alone, over the same cells.
+    OneDrone,
+}
+
+/// `tracks/0.1`: one run of the swarm with no faults. TIER A SIM.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Tracks {
+    pub scenario_id: String,
+    pub seed: u64,
+    pub arm: SearchArm,
+    pub drones: Vec<Drone>,
+    /// One track per drone, in `drones` order, from second 0.
+    pub tracks: Vec<Vec<TrackPoint>>,
+    /// Per drone: `home` | `site` | `elsewhere` | `airborne`.
+    pub end: Vec<&'static str>,
+    pub breaches: usize,
+    /// Per drone: share of its own full battery, in percent.
+    pub battery_pct_left: Vec<f64>,
+    pub simulated: bool,
+    /// Drones the preflight check kept on the ground. Not part of `tracks/0.1`.
+    #[serde(skip)]
+    pub refused: Vec<String>,
+}
+
+/// Fly one arm once and keep where every drone was.
+pub fn tracks(
+    s: &SwarmScenario,
+    seed: u64,
+    arm: SearchArm,
+    wind: Option<Wind>,
+) -> Result<Tracks, String> {
+    let mut s = s.clone();
+    if arm == SearchArm::OneDrone {
+        s.drones.truncate(1);
+    }
+    let options = Options {
+        wind,
+        ..Options::default()
+    };
+    let none = FaultSchedule {
+        id: "none".into(),
+        held_out: false,
+        events: Vec::new(),
+    };
+    let mut sim = Sim::new(&s, &none, seed, options)?;
+    let enu = Enu::new(s.drones[0].home);
+    let home_ground = s.terrain.elevation(s.drones[0].home);
+    let round = |v: f64, places: i32| {
+        let k = 10f64.powi(places);
+        (v * k).round() / k
+    };
+    let point = |t: u64, p: [f64; 3], flying: bool| {
+        let ll = enu.to_ll([p[0], p[1]]);
+        TrackPoint {
+            t_s: t as f64,
+            lat: round(ll.lat, 7),
+            lon: round(ll.lon, 7),
+            // never below the ground, and never "-0.0"
+            height_m: round(home_ground + p[2] - s.terrain.elevation(ll), 2).max(0.0) + 0.0,
+            flying,
+        }
+    };
+    let mut out: Vec<Vec<TrackPoint>> = sim
+        .positions
+        .iter()
+        .map(|&p| vec![point(0, p, false)])
+        .collect();
+    while !sim.finished {
+        sim.tick(&[])?;
+        for (i, track) in out.iter_mut().enumerate() {
+            let flying = sim.units[i].flying.is_some();
+            track.push(point(sim.t, sim.positions[i], flying));
+        }
+    }
+    Ok(Tracks {
+        scenario_id: s.id.clone(),
+        seed,
+        arm,
+        end: sim.ends.clone(),
+        refused: sim
+            .refused
+            .iter()
+            .map(|&i| s.drones[i].id.clone())
+            .collect(),
+        breaches: sim.breaches,
+        battery_pct_left: sim
+            .units
+            .iter()
+            .zip(&s.drones)
+            .map(|(u, d)| round(u.energy_wh / d.battery_wh * 100.0, 2))
+            .collect(),
+        drones: s.drones,
+        tracks: out,
+        simulated: true,
+    })
+}
+
 /// Raw INTERFACE-01 §5 record: the matched no-fault run, the no-recovery and
 /// recovery runs under `faults`, and one ablation per drone.
 /// Assumption: `P_{-i}` is the no-fault run without drone i and without
@@ -807,6 +957,7 @@ fn assemble(
     let abandon = Options {
         recovery: false,
         removed: None,
+        wind: None,
     };
     let pre = run(s, &none, seed, Options::default())?;
     let dmg = run(s, faults, seed, abandon)?;

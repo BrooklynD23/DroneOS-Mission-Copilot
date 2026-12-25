@@ -26,7 +26,7 @@
 | WAVE-21 fly-the-mountain | passed | gate ok 2026-12-25; independent review failed once, passed the second time; short route `flyable: true`, landing at the far point not possible, long route not flyable; simulation only |
 | WAVE-22 handover | planned | needs WAVE-20, 21 and HUMAN-13 |
 | WAVE-23 possible-match | passed | gate ok 2026-12-25; independent review failed once, passed the second time; made-up pictures only; finder is weak, screen says "Demonstration only" |
-| WAVE-24 search-score | in progress | — |
+| WAVE-24 search-score | passed | gate ok 2026-12-25; independent review failed twice (second time one sentence, corrected and rechecked by the coordinator); simulation only; team sooner but costs more drone time and raises more false alerts |
 | WAVE-25 case-studies | planned | needs WAVE-22 and HUMAN-12 |
 
 | Human doc | Status |
@@ -57,6 +57,7 @@
 - 2026-12-25: WAVE-19 passed; Mt. Baldy is in the app as a plan only. See HANDOFF-19-wave.md. Next: WAVE-21 (WAVE-20 waits for airframe-twin WAVE-01).
 - 2026-12-25: WAVE-21 passed after one review failure (a fault during landing flew the drone sideways into the ground, unrecorded). See HANDOFF-21-wave.md, including its open decisions. Next: WAVE-23.
 - 2026-12-25: WAVE-23 passed after one review failure (free text could enter the description; one scope test could not fail). See HANDOFF-23-wave.md; the finder's sensitivity is an open owner decision. Next: WAVE-24.
+- 2026-12-25: WAVE-24 passed after two review failures (cautions missing from search.json, false alerts counted over the wrong ground, mixed runs accepted; then one untrue sentence). See HANDOFF-24-wave.md. Next: nothing can start in DroneOS until airframe-twin WAVE-01 (WAVE-20) is done; it needs the owner's weather hours.
 
 - 2026-12-23: WAVE-13 done; see HANDOFF-13-wave.md.
 

@@ -1,0 +1,167 @@
+{
+ "id": "search-hill-n4",
+ "version": "1",
+ "site_pack_id": "synthetic-hill",
+ "drones": [
+  {
+   "id": "d1",
+   "airframe": "hex",
+   "battery_wh": 77,
+   "home": {
+    "lat": 47.397742,
+    "lon": 8.5453549
+   }
+  },
+  {
+   "id": "d2",
+   "airframe": "hex",
+   "battery_wh": 77,
+   "home": {
+    "lat": 47.397742,
+    "lon": 8.5455143
+   }
+  },
+  {
+   "id": "d3",
+   "airframe": "hex",
+   "battery_wh": 77,
+   "home": {
+    "lat": 47.397742,
+    "lon": 8.5456737
+   }
+  },
+  {
+   "id": "d4",
+   "airframe": "hex",
+   "battery_wh": 77,
+   "home": {
+    "lat": 47.397742,
+    "lon": 8.5458331
+   }
+  }
+ ],
+ "objective": {
+  "pattern": "parallel_track",
+  "spec": {
+   "pattern": "parallel_track",
+   "altitude": {
+    "mode": "agl",
+    "value_m": 25
+   },
+   "speed_mps": 8,
+   "track_spacing_m": 30,
+   "heading_deg": 0,
+   "area": [
+    {
+     "lat": 47.3978319,
+     "lon": 8.5442654
+    },
+    {
+     "lat": 47.3978319,
+     "lon": 8.5469226
+    },
+    {
+     "lat": 47.3996306,
+     "lon": 8.5469226
+    },
+    {
+     "lat": 47.3996306,
+     "lon": 8.5442654
+    }
+   ]
+  }
+ },
+ "comms": {
+  "latency_ms": 80,
+  "loss_bad": 0.9,
+  "loss_good": 0.01,
+  "model": "gilbert_elliott",
+  "p_bg": 0.3,
+  "p_gb": 0.02,
+  "range_m": 2000
+ },
+ "envelope": {
+  "agl_band_m": [
+   5,
+   120
+  ],
+  "allowed": [
+   "continue",
+   "continue_degraded",
+   "skip_segment",
+   "hold_for_link",
+   "rth",
+   "land_site",
+   "land_now"
+  ],
+  "battery_floor": {
+   "margin_pct": 20,
+   "mode": "dynamic_rth"
+  },
+  "hard_fence": [
+   {
+    "lat": 47.3972024,
+    "lon": 8.5429368
+   },
+   {
+    "lat": 47.3972024,
+    "lon": 8.5482512
+   },
+   {
+    "lat": 47.40044,
+    "lon": 8.5482512
+   },
+   {
+    "lat": 47.40044,
+    "lon": 8.5429368
+   }
+  ],
+  "landing_sites": [
+   {
+    "lat": 47.397742,
+    "lon": 8.5453549
+   },
+   {
+    "lat": 47.397742,
+    "lon": 8.5455143
+   },
+   {
+    "lat": 47.397742,
+    "lon": 8.5456737
+   },
+   {
+    "lat": 47.397742,
+    "lon": 8.5458331
+   }
+  ],
+  "no_fly": [],
+  "objective_priority": [],
+  "sigma_max_m": 10,
+  "t_link_max_s": 60
+ },
+ "obs_spec": {
+  "fields": [
+   "east_m",
+   "north_m",
+   "agl_m",
+   "sigma_m",
+   "battery_pct",
+   "link_age_s",
+   "flying",
+   "target_de_m",
+   "target_dn_m",
+   "orphan_de_m",
+   "orphan_dn_m",
+   "orphan_frac",
+   "claimed_frac"
+  ],
+  "length": 13
+ },
+ "action_spec": {
+  "kind": "waypoint_proposal",
+  "length": 2
+ },
+ "budget": {
+  "t_max_s": 900
+ }
+}
