@@ -9,6 +9,7 @@ const NOTICE =
 test("Mt. Baldy: straight home breaks the height limit, back the same way does not", async ({
   page,
 }) => {
+  test.setTimeout(120_000);
   // Two files are optional and their loaders learn that from a 404, which
   // Chromium logs: the pack's surface.json, and a recorded replay (there is
   // none, so the route is replayed synthetically).
@@ -77,7 +78,11 @@ test("Mt. Baldy: straight home breaks the height limit, back the same way does n
   await expect(
     view.getByText(/Wilderness boundary: not checked/),
   ).toBeVisible();
-  await expect.poll(() => pixelSpread(view)).toBeGreaterThan(8);
+  // One picture of this terrain (390,000 triangles) can take over 5 s without
+  // a graphics card, as on the CI machine. Longer wait, same threshold.
+  await expect
+    .poll(() => pixelSpread(view), { timeout: 45_000 })
+    .toBeGreaterThan(8);
 
   const player = page.getByRole("region", { name: "Replay player" });
   await expect(player.getByRole("status")).toContainText("SYNTHETIC");
