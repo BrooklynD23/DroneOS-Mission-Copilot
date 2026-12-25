@@ -34,13 +34,16 @@ const percent = (share: number) => Math.round(share * 100);
 export function ClueReview(p: ClueReviewProps) {
   const [demo, setDemo] = useState<Demo | null>(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [chosen, setChosen] = useState(0);
   // One list of alerts for each search, so a decision survives a change of search.
   const [lists, setLists] = useState<Alert[][]>([]);
   const ids = useId();
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` asks again
   useEffect(() => {
     let cancelled = false;
+    setFailed(false);
     loadDemo().then(
       (d) => {
         if (cancelled) return;
@@ -55,7 +58,7 @@ export function ClueReview(p: ClueReviewProps) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     if (!demo) return;
@@ -67,7 +70,16 @@ export function ClueReview(p: ClueReviewProps) {
   }, [demo]);
 
   if (failed)
-    return <p role="alert">✖ The demo pictures could not be loaded.</p>;
+    return (
+      <div className={styles.clues}>
+        <p role="alert">✖ The demo pictures could not be loaded.</p>
+        <div className={styles.actions}>
+          <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      </div>
+    );
   const search = demo?.searches[chosen];
   if (!demo || !search)
     return <p className={styles.muted}>Loading pictures…</p>;

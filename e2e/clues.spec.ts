@@ -27,24 +27,38 @@ async function flyRoute(page: Page) {
 }
 
 /**
- * The route table, the replay's length, and what it shows at five moments.
+ * The route table, the replay's length, and what it shows at every second of it:
+ * the slider's step, so no stretch of the replay goes unread.
  */
 async function flight(page: Page): Promise<string> {
   const player = page.getByRole("region", { name: "Replay player" });
   await expect(player).toBeVisible();
   const toggle = player.getByRole("button", { name: /^(Play|Pause)$/ });
   if ((await toggle.textContent()) === "Pause") await toggle.click();
-  const slider = player.getByRole("slider");
-  const end = Number(await slider.getAttribute("max"));
-  const seen = [
-    await page.getByRole("region", { name: "Mission review" }).innerText(),
-    String(end),
-  ];
-  for (const share of [0, 0.25, 0.5, 0.75, 1]) {
-    await slider.fill(String(Math.floor(end * share)));
-    seen.push(await player.locator('dl[aria-label="Telemetry"]').innerText());
-  }
-  return seen.join("\n");
+  const { end, seen } = await player.evaluate(async (panel) => {
+    const slider = panel.querySelector<HTMLInputElement>("input[type=range]");
+    const telemetry = panel.querySelector('dl[aria-label="Telemetry"]');
+    // React only notices a value set through the element's own setter.
+    const set = Object.getOwnPropertyDescriptor(
+      HTMLInputElement.prototype,
+      "value",
+    )?.set;
+    if (!slider || !telemetry || !set) throw new Error("no replay to read");
+    const end = Number(slider.max);
+    const seen: string[] = [];
+    for (let s = 0; s <= Math.ceil(end); s++) {
+      set.call(slider, String(s));
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+      // React draws a typed value before the next microtask.
+      await new Promise<void>((resolve) => queueMicrotask(resolve));
+      seen.push(telemetry.textContent ?? "");
+    }
+    return { end, seen };
+  });
+  // The readings really follow the slider.
+  expect(new Set(seen).size).toBeGreaterThan(end / 2);
+  const review = page.getByRole("region", { name: "Mission review" });
+  return [await review.innerText(), String(end), ...seen].join("\n");
 }
 
 /** Holds the site's terrain back, so a look-again stays unfinished. */
@@ -121,6 +135,14 @@ test("alerts change nothing that flies: none, 100 waiting, or one confirmed", as
       ...one,
       id: `n${i}`,
     }));
+    // Every box belongs to an alert, so each new id gets one.
+    const boxes = Object.values(demo.searches[0].boxes);
+    demo.searches[0].boxes = Object.fromEntries(
+      demo.searches[0].alerts.map((a: { id: string }, i: number) => [
+        a.id,
+        boxes[i % boxes.length],
+      ]),
+    );
     await route.fulfill({ response, json: demo });
   });
   let matches = await openBaldy(page);
@@ -191,6 +213,79 @@ test("a slow look-again never replaces a repair asked for later", async ({
   release();
   await page.waitForTimeout(3000);
   await expect(review.getByText("Waypoints (23)")).toBeVisible();
+});
+
+// Long enough for a held look-again to be checked and dropped.
+const SETTLE_MS = 3000;
+const REVIEW = { name: "Mission review" };
+const PRESET = { name: "Fly up the mountain and come home" };
+
+test("a slow look-again never replaces a new plan", async ({ page }) => {
+  const release = await holdTerrain(page);
+  const matches = await openBaldy(page);
+  await page.getByRole("button", PRESET).click();
+  await matches.getByRole("button", { name: "Look again" }).first().click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  const review = page.getByRole("region", REVIEW);
+  await expect(review.getByText("Waypoints (12)")).toBeVisible();
+  release();
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(review.getByText("Waypoints (12)")).toBeVisible();
+  await expect(page.getByText(/this route looks at a match/)).toHaveCount(0);
+});
+
+test("a look-again dies with a change of scenario", async ({ page }) => {
+  const release = await holdTerrain(page);
+  const matches = await openBaldy(page);
+  await matches.getByRole("button", { name: "Look again" }).first().click();
+  await page.getByLabel("Scenario").selectOption("north-roof");
+  release();
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(page.getByRole("region", REVIEW)).toHaveCount(0);
+  await page.getByLabel("Scenario").selectOption("baldy-south");
+  await expect(page.getByRole("region", REVIEW)).toHaveCount(0);
+});
+
+test("a look-again dies with Start over", async ({ page }) => {
+  const release = await holdTerrain(page);
+  const matches = await openBaldy(page);
+  await page.getByRole("button", PRESET).click();
+  await page.getByRole("button", { name: "Plan", exact: true }).click();
+  await expect(page.getByRole("region", REVIEW)).toBeVisible();
+  await matches.getByRole("button", { name: "Look again" }).first().click();
+  await page.getByRole("button", { name: "Start over" }).click();
+  release();
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(page.getByRole("region", REVIEW)).toHaveCount(0);
+});
+
+test("a request typed while a look-again is pending is kept", async ({
+  page,
+}) => {
+  const release = await holdTerrain(page);
+  const matches = await openBaldy(page);
+  await matches.getByRole("button", { name: "Look again" }).first().click();
+  const request = page.getByLabel("Inspection request");
+  await request.fill("Look along the north side");
+  release();
+  await page.waitForTimeout(SETTLE_MS);
+  await expect(request).toHaveValue("Look along the north side");
+  await expect(page.getByRole("region", REVIEW)).toHaveCount(0);
+});
+
+test("pictures that failed to load can be asked for again", async ({
+  page,
+}) => {
+  let fail = true;
+  await page.route("**/clues/demo/alerts.json", (route) =>
+    fail ? route.fulfill({ status: 500, body: "" }) : route.continue(),
+  );
+  const matches = await openBaldy(page);
+  await expect(matches.getByRole("alert")).toContainText("could not be loaded");
+  fail = false;
+  await matches.getByRole("button", { name: "Try again" }).click();
+  await expect(matches.getByRole("listitem").first()).toBeVisible();
+  await expect(matches.getByRole("alert")).toHaveCount(0);
 });
 
 test("decisions and the review clock survive a change of scenario", async ({

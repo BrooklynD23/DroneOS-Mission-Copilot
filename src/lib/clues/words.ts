@@ -1,7 +1,8 @@
 // Wording no user may be shown: it claims more than a colour match can.
 // What this cannot see: words put together from variables or fetched while the app
 // runs, words in pictures, other languages, synonyms not listed here, a word split
-// inside itself by tags, and files the script does not scan.
+// inside itself by tags, a claim split between two block elements of several words
+// each, compounds such as "found a man-made", and files the script does not scan.
 import ts from "typescript";
 
 const WHO =
@@ -14,14 +15,28 @@ export const BANNED = new RegExp(
     "\\b(?:victims?|targets?|survivors?|casualt(?:y|ies))\\b",
     // "hiker found", "persons were located"
     `\\b${WHO}${GAP}(?:(?:has|have|had|was|were|is|are|been|being)${GAP})*${DONE}\\b`,
-    // "found a person", "located the missing hiker"
-    `\\b${DONE}${GAP}(?:(?:a|an|the|one|two|this|your|missing|lost|\\d+)${GAP})*${WHO}\\b`,
+    // "found a person", "located the missing hiker"; not "man-made"
+    `\\b${DONE}${GAP}(?:(?:a|an|the|one|two|this|your|missing|lost|\\d+)${GAP})*${WHO}\\b(?!-\\w)`,
   ].join("|"),
   "i",
 );
 
+/** Phrases that only look like a claim, each with why. Keep this short. */
+export const EXCEPTIONS: readonly (readonly [string, string])[] = [
+  ["request body", "the body of an HTTP request"],
+  ["body of water", "a lake or a stream"],
+  ["child elements?", "a node in a page or a tree"],
+  ["target altitude", "a height to fly at"],
+  ["sighted persons can use", "people who can see, said about accessibility"],
+  ["no people are detected", "says that nobody was claimed, not that one was"],
+];
+const ALLOWED = new RegExp(
+  `\\b(?:${EXCEPTIONS.map(([phrase]) => phrase).join("|")})\\b`,
+  "gi",
+);
+
 export const bannedIn = (text: string): string | undefined =>
-  BANNED.exec(text.replace(/&nbsp;|&#160;/g, " "))?.[0];
+  BANNED.exec(text.replace(/&nbsp;|&#160;/g, " ").replace(ALLOWED, " | "))?.[0];
 
 const jsonStrings = (v: unknown): string[] =>
   typeof v === "string"
@@ -66,6 +81,31 @@ export function userText(file: string, source: string): string[] {
 }
 
 const isMarkup = (n: ts.Node) => ts.isJsxElement(n) || ts.isJsxFragment(n);
+const BLOCK =
+  /^(address|article|aside|blockquote|button|caption|dd|div|dl|dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|label|legend|li|main|nav|ol|option|p|section|summary|table|td|th|tr|ul)$/;
+const isBlock = (n: ts.Node) =>
+  ts.isJsxElement(n) && BLOCK.test(n.openingElement.tagName.getText());
+
+/**
+ * The parts of a piece of markup as read. Two block elements of several words
+ * each are kept apart; a single word, as in a label and its value, is not.
+ */
+function markupText(node: ts.Node): string {
+  let out = "";
+  let last = { block: false, words: 0 };
+  node.forEachChild((child) => {
+    const text = (
+      isMarkup(child) ? markupText(child) : pieces(child).join(" ")
+    ).trim();
+    if (text === "") return;
+    const next = { block: isBlock(child), words: text.split(/\s+/).length };
+    const apart = last.block && next.block && last.words > 1 && next.words > 1;
+    out += `${apart ? " | " : " "}${text}`;
+    last = next;
+  });
+  return out.trim();
+}
+
 const isPlus = (n: ts.Node) =>
   ts.isBinaryExpression(n) && n.operatorToken.kind === ts.SyntaxKind.PlusToken;
 
@@ -106,13 +146,9 @@ export function joinedText(file: string, source: string): string[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const walk = (node: ts.Node): void => {
     // Markup puts a space between its parts; "+" and templates do not.
-    const gap = isMarkup(node)
-      ? " "
-      : isPlus(node) || ts.isTemplateExpression(node)
-        ? ""
-        : undefined;
-    if (gap !== undefined)
-      out.push(pieces(node).join(gap).replace(/\s+/g, " "));
+    if (isMarkup(node)) out.push(markupText(node).replace(/\s+/g, " "));
+    else if (isPlus(node) || ts.isTemplateExpression(node))
+      out.push(pieces(node).join("").replace(/\s+/g, " "));
     ts.forEachChild(node, walk);
   };
   walk(tree);

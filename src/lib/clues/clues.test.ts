@@ -106,6 +106,19 @@ describe("1. a description holds items, colours and a last known place only", ()
       }
   });
 
+  it("caps the digits of a time and the size of a radius", () => {
+    const at = (change: object) =>
+      Description.safeParse({
+        ...description,
+        last_known: { ...description.last_known, ...change },
+      }).success;
+    expect(at({ time: "2026-01-01T08:00:00.123456Z" })).toBe(true);
+    expect(at({ time: "2026-01-01T08:00:00.1234567Z" })).toBe(false);
+    expect(at({ time: "2026-01-01T08:00Z" })).toBe(false);
+    expect(at({ radius_m: 100_000 })).toBe(true);
+    expect(at({ radius_m: 100_001 })).toBe(false);
+  });
+
   it("the item and colour lists are the lists the pictures are made from", () => {
     const catalogue = read(
       "sim/droneos_sim/clues/assets/catalogue.json",
@@ -146,6 +159,36 @@ describe("1. a description holds items, colours and a last known place only", ()
       },
     ])
       expect(DemoManifest.safeParse(bad).success).toBe(false);
+  });
+
+  it("refuses inverted boxes, boxes without an alert and repeated ids", () => {
+    const [search, other] = demo.searches;
+    if (!search || !other) throw new Error("two searches expected");
+    const [first] = search.alerts;
+    if (!first) throw new Error("an alert expected");
+    const withSearch = (change: object) =>
+      DemoManifest.safeParse({
+        ...demo,
+        searches: [{ ...search, ...change }, other],
+      }).success;
+    const box = (b: number[]) => ({
+      boxes: { ...search.boxes, [first.id]: b },
+    });
+    expect(withSearch({})).toBe(true);
+    expect(withSearch(box([9, 1, 2, 5]))).toBe(false);
+    expect(withSearch(box([1, 9, 5, 2]))).toBe(false);
+    expect(withSearch(box([3, 1, 3, 5]))).toBe(false);
+    expect(withSearch({ boxes: { ...search.boxes, z9: [0, 0, 1, 1] } })).toBe(
+      false,
+    );
+    expect(withSearch({ alerts: [...search.alerts, first] })).toBe(false);
+    // Nor the same id in two searches: it names the picture too.
+    expect(
+      DemoManifest.safeParse({
+        ...demo,
+        searches: [search, { ...other, alerts: [first] }],
+      }).success,
+    ).toBe(false);
   });
 });
 

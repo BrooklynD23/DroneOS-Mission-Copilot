@@ -562,7 +562,11 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
               setNotice(null);
               dispatch({ type: "SELECT_SCENARIO", scenarioId: id });
             }}
-            onRequest={(request) => dispatch({ type: "SET_REQUEST", request })}
+            onRequest={(request) => {
+              // Or the look-again would arrive and wipe what was typed.
+              cancelLook();
+              dispatch({ type: "SET_REQUEST", request });
+            }}
             onAccessCode={setAccessCode}
             onPlan={onPlan}
           />

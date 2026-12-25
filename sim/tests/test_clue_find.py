@@ -131,6 +131,24 @@ def test_the_place_is_in_range_and_the_time_is_a_time(change):
 
 
 @pytest.mark.parametrize(
+    "change",
+    [
+        {"time": "2026-01-01T08:00:00.1234567Z"},
+        {"time": "2026-01-01T08:00:00." + "1" * 5000 + "Z"},
+        {"time": "\u0662026-01-01T08:00:00Z"},
+        {"radius_m": 100_001},
+    ],
+)
+def test_the_time_and_the_radius_are_capped(change):
+    with pytest.raises(ValueError):
+        find.find(picture(), known(**change))
+
+
+def test_the_caps_allow_their_limit():
+    find.find(picture(), known(radius_m=100_000, time="2026-01-01T08:00:00.123456Z"))
+
+
+@pytest.mark.parametrize(
     "bad",
     [
         {**description(("jacket", "red")), "last_known": ["lat", "lon", "radius_m", "time"]},

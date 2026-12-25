@@ -25,10 +25,10 @@ Every number here is computed on **made-up pictures drawn by code**. None says a
 ## Scope rules as checks
 | Rule | Checked by |
 |---|---|
-| Gear, clothing and tents only; nothing about a person | closed `Description` and `Alert` (vitest and pytest refuse name, face, age, height, ethnicity and unknown fields); closed item and colour lists; `check-clue-words.ts` |
+| Gear, clothing and tents only; nothing about a person | closed `Description` (vitest and pytest refuse name, face, age, height, ethnicity and unknown fields); closed `Alert`, in the app only (vitest; Python has no `Alert` type); closed item and colour lists; `check-clue-words.ts` |
 | No human figure, nothing laid out like a body | the asset list equals the approved list, shapes are rectangle, ellipse or pair; closer than 5 m is refused |
 | No trained image model | the clue package holds only `.py` and `.json` and imports no model library |
-| An alert never moves a drone | browser: route and telemetry at five moments identical with 0 and 100 waiting alerts, and with one confirmed before or after planning (the test was seen to fail when alerts were made to change the speed); the review code and panel have a fixed import list with no flow, replay or engine; look again is checked by the engine and only Approve flies it |
+| An alert never moves a drone | browser: route table, replay length and telemetry at every second of the replay identical with 0 and 100 waiting alerts, and with one confirmed before or after planning (the test was seen to fail when alerts were made to change the speed, and when they shifted telemetry between 30% and 45% of the replay only); the review code and panel have a fixed import list with no flow, replay or engine; look again is checked by the engine and only Approve flies it |
 | No real case or person | a description must be marked `made_up: true`; the demo file too |
 
 ## For WAVE-24
@@ -44,12 +44,12 @@ Every number here is computed on **made-up pictures drawn by code**. None says a
 - No manual keyboard or screen-reader pass; only Chromium checked.
 
 ## Known limits
-- The word check (now part of `pnpm lint`, so CI runs it) reads JSX text, also split by tags, `{" "}` or `+`, string literals, committed JSON, CSS `content` and the exporters' Rust strings. It cannot see words put together from variables or fetched while the app runs (a live model's notes included), words inside pictures, other languages, synonyms not on its list, a word split inside itself by tags, the docs, or the pattern compilers' warnings (they say "target" for a goal height or coverage share).
+- The word check (now part of `pnpm lint`, so CI runs it) reads JSX text, also split by tags, `{" "}` or `+`, string literals, committed JSON, CSS `content` and the exporters' Rust strings. It cannot see words put together from variables or fetched while the app runs (a live model's notes included), words inside pictures, other languages, synonyms not on its list, a word split inside itself by tags, a claim split between two block elements of several words each, compounds such as "found a man-made", the few phrases on its exception list, the docs, or the pattern compilers' warnings (they say "target" for a goal height or coverage share).
 - Look again refuses a site with buildings or a surface model (the engine worker has no obstacle check); Baldy has neither.
 - Repair is not offered for a refused look-again route.
 - The panel is on Mt. Baldy only.
-- At 390 px the page is 390 px wide with the panel, and 412 px once Review shows a route table (the older overflow noted in the WAVE-19 hand-off).
-- The first four browser tests were written with the panel and were not seen failing first; the tests added after review were.
+- At 390 px the page is 390 px wide with the panel, and 412 px once Review shows a route table (the older overflow noted in the WAVE-19 hand-off; measured in local Chromium 159 on a production build; the review measured 410).
+- The first four browser tests were written with the panel and were not seen failing first; the tests added after review were, except the three for cancelling a look-again (new plan, scenario switch, start over), which were seen to fail once the cancel was removed.
 - Changed beyond the wave's file list: `sim/droneos_sim/clues/__init__.py` (new), and `package.json` (the word check added to `lint`).
 
 ## Open decisions (the owner's)
@@ -66,4 +66,6 @@ Every number here is computed on **made-up pictures drawn by code**. None says a
 These are optimistic: each row is the best of many settings on the pictures used to choose. No row reaches half of the unhidden items at 10 or fewer, so "demonstration only" stands. Changing the setting needs a new set of held-back seeds, because 1000 to 1199 have been seen.
 
 ## Gate
-All exit 0: lint (biome, tsc, word check), 833 vitest, build, 542 pytest (97% coverage), ruff, the held-back evaluation (scores identical to the first run), the word check (159 files) and 35 browser tests (builder run with a local Chromium config and traces off; plain `pnpm e2e` cannot start a browser there). cargo fmt, clippy and 347 Rust tests passed before the review; no Rust file has changed since.
+Run after the review's leftovers, all exit 0: lint (biome, tsc, word check of 159 files), 856 vitest, build, the 108 clue pytest tests, and 40 browser tests (local Chromium config and traces off; plain `pnpm e2e` cannot start a browser there).
+
+Not run again since: the full pytest suite (542 passed, 97% coverage), the held-back evaluation (scores identical to the first run; the later change to `find.py` only tightens what a description may hold), and cargo fmt, clippy and 347 Rust tests. WAVE-23 changes no Rust file.

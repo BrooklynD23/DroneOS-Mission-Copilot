@@ -64,7 +64,9 @@ PARAMS = {
 
 _DESCRIPTION = {"items", "last_known", "made_up"}
 _LAST_KNOWN = {"lat", "lon", "radius_m", "time"}
-_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z")
+# The same limits as the app's schema.
+_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?Z", re.ASCII)
+_MAX_RADIUS_M = 100_000
 
 
 def _number(value: object, low: float, high: float) -> bool:
@@ -99,7 +101,7 @@ def described(description: dict) -> dict[str, str]:
     if not (
         _number(last["lat"], -90, 90)
         and _number(last["lon"], -180, 180)
-        and _number(last["radius_m"], 0, math.inf)
+        and _number(last["radius_m"], 0, _MAX_RADIUS_M)
         and last["radius_m"] > 0
         and _time(last["time"])
     ):

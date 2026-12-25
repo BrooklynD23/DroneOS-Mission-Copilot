@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bannedIn, findBanned, userText } from "./words";
+import { bannedIn, EXCEPTIONS, findBanned, userText } from "./words";
 
 describe("banned wording", () => {
   it.each(["Person found", "hiker  found", "Victims", "target", "a survivor"])(
@@ -93,5 +93,50 @@ describe("near phrases and split text", () => {
     `;
     expect(findBanned("a.tsx", code)).toEqual([]);
     expect(findBanned("a.css", ".person { found: 1 }")).toEqual([]);
+  });
+});
+
+describe("harmless text is left alone", () => {
+  it.each([
+    "Detected man-made structure",
+    "No request body found",
+    "Found a body of water",
+    "Target altitude",
+    "found the child element",
+    "Sighted persons can use the map",
+    "No people are detected",
+  ])("allows %s", (text) => expect(bannedIn(text)).toBeUndefined());
+
+  it("reads two block elements apart", () => {
+    const code =
+      "const A = () => <><h2>Items found</h2><p>Person detection is off</p></>;";
+    expect(findBanned("a.tsx", code)).toEqual([]);
+  });
+
+  it.each([
+    "<dl><dt>Hiker</dt><dd>located</dd></dl>",
+    "<div><div>Person</div><div>found</div></div>",
+    "<div><p>We found</p><p>person</p></div>",
+    "<p>The <b>missing hiker</b> was found</p>",
+  ])("still joins a claim split as %s", (markup) =>
+    expect(findBanned("a.tsx", `const A = () => ${markup};`)).not.toEqual([]),
+  );
+
+  // An exception allows its own phrase, not a claim beside it.
+  it.each([
+    "No request body found, but person found",
+    "Target altitude. Target found",
+    "Found a body",
+    "Found a child",
+    "No people are detected; hiker located",
+    "Sighted persons",
+    "person-found",
+    "found a man",
+  ])("still flags %s", (text) => expect(bannedIn(text)).toBeTruthy());
+
+  it("gives a reason for every exception", () => {
+    expect(EXCEPTIONS.length).toBeLessThanOrEqual(8);
+    for (const [, reason] of EXCEPTIONS)
+      expect(reason.length).toBeGreaterThan(10);
   });
 });
