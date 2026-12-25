@@ -10,6 +10,8 @@ import {
   useState,
 } from "react";
 import { getHealth, postPlan } from "@/lib/api-client";
+import { checkLookAgain, lookAgainMission } from "@/lib/clues/look-again";
+import type { Alert } from "@/lib/clues/schema";
 import { startEngine } from "@/lib/engine/client";
 import type { ExportFormat } from "@/lib/engine/worker-handler";
 import {
@@ -41,6 +43,7 @@ import {
   routeOf,
 } from "@/lib/ui/spec-form";
 import { wayHomeOf } from "@/lib/ui/way-home";
+import { ClueReview } from "./ClueReview";
 import { ExportBar } from "./ExportBar";
 import styles from "./MissionApp.module.css";
 import { ModeBanner } from "./ModeBanner";
@@ -70,6 +73,9 @@ const Mission3D = dynamic(
 const PLAN_ONLY_SITE = "baldy-south";
 const PLAN_ONLY_TEXT =
   "Plan only. Not flown in the physics simulator. Calm air assumed.";
+
+// The only scenario with demo pictures of possible matches.
+const CLUE_SCENARIO = "baldy-south";
 
 // Stable empties: a new array would rebuild the 3D scene on every replay tick.
 const NONE: never[] = [];
@@ -122,6 +128,21 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     value?: LoadedSite | null;
   }>();
 
+  // The alert whose look-again route is the planned one; the counter drops a
+  // route that is still being checked when something else has been asked for.
+  const [lookingAt, setLookingAt] = useState<string>();
+  const lookRef = useRef(0);
+  // Anything asked for later wins over a look-again still being checked.
+  const cancelLook = () => {
+    lookRef.current++;
+  };
+  const forgetLook = () => {
+    cancelLook();
+    setLookingAt(undefined);
+  };
+  // The panel stays once shown, hidden elsewhere, so decisions and the review
+  // clock last as long as the page.
+  const [cluesShown, setCluesShown] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const engineRef = useRef<ReturnType<typeof startEngine> | null>(null);
   useEffect(() => () => engineRef.current?.close(), []);
@@ -146,7 +167,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const stats = flow.validation?.stats;
   // Replay mode plays a fixture, and this site's is written by make-baldy.ts.
   const planOnlyText =
-    mode === "replay"
+    mode === "replay" && !lookingAt
       ? `${PLAN_ONLY_TEXT} Route made by a script.`
       : PLAN_ONLY_TEXT;
   const code = accessCode || undefined;
@@ -219,6 +240,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
 
   const onPlan = async () => {
     if (flow.phase !== "idle") return;
+    forgetLook();
     setNotice(null);
     dispatch({ type: "PLAN_START" });
     const res = await postPlan({
@@ -254,6 +276,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     const validation = flow.validation;
     if (before.length === 0 || !validation) return;
     if (method === "llm" && flow.round >= 2) return;
+    cancelLook();
     const round = Math.min(flow.round + 1, 2) as 1 | 2;
     dispatch({
       type: method === "llm" ? "REPAIR_START" : "AUTOFIX_START",
@@ -298,6 +321,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const onAutoFix = () => fix("deterministic");
 
   const onSpec = async (spec: MissionSpec) => {
+    cancelLook();
     dispatch({ type: "EDIT_SPEC", spec });
     clearFlight();
     try {
@@ -336,6 +360,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   const onApprove = async () => {
     const mission = flow.mission;
     if (flow.stale || !flow.validation?.ok) return;
+    cancelLook();
     dispatch({ type: "APPROVE" });
     setNotice(null);
     // Split, long or fast routes have no mission: approved, but not replayed.
@@ -376,6 +401,34 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
       }
     } catch {
       setNotice("Could not load the replay. Reload the page and try again.");
+    }
+  };
+
+  // A look-again route replaces the planned one. It goes to Review and stops
+  // there: only Approve flies it.
+  const onLookAgain = async (alert: Alert) => {
+    const token = ++lookRef.current;
+    try {
+      const site = await siteOf(scenario);
+      if (!site) throw new Error("no site pack");
+      const mission = lookAgainMission(alert, scenario, site.terrain);
+      const validation = await checkLookAgain(
+        mission,
+        scenario,
+        site,
+        engine().validate,
+      );
+      if (token !== lookRef.current) return;
+      clearFlight();
+      setNotice(null);
+      dispatch({ type: "RESET" });
+      dispatch({ type: "PLAN_START" });
+      dispatch({ type: "PLAN_OK", mission, validation });
+      setLookingAt(alert.id);
+      document.getElementById("review")?.focus();
+    } catch (e) {
+      console.warn("Look-again route not checked", e);
+      setNotice("The look-again route could not be checked. Nothing changed.");
     }
   };
 
@@ -503,6 +556,8 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
             busy={busy || !idle}
             error={errorText(flow, notice)}
             onScenario={(id) => {
+              if (scenario.id === CLUE_SCENARIO) setCluesShown(true);
+              forgetLook();
               clearFlight();
               setNotice(null);
               dispatch({ type: "SELECT_SCENARIO", scenarioId: id });
@@ -515,6 +570,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
             <button
               type="button"
               onClick={() => {
+                forgetLook();
                 clearFlight();
                 setNotice(null);
                 dispatch({ type: "RESET" });
@@ -524,14 +580,43 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
             </button>
           )}
         </section>
+        {(cluesShown || scenario.id === CLUE_SCENARIO) && (
+          <section
+            hidden={scenario.id !== CLUE_SCENARIO}
+            className={styles.panel}
+            aria-labelledby="matches-heading"
+            id="matches"
+          >
+            <h2 id="matches-heading" className={styles.title}>
+              Possible matches
+            </h2>
+            <ClueReview
+              onLookAgain={onLookAgain}
+              lookingAt={lookingAt}
+              blocker={
+                busy || flow.phase === "flying" || flow.phase === "approved"
+                  ? "Look again is off until the planning or replay has finished."
+                  : undefined
+              }
+            />
+          </section>
+        )}
         <section
           id="review"
           className={styles.panel}
           aria-labelledby="review-heading"
+          tabIndex={-1}
         >
           <h2 id="review-heading" className={styles.title}>
             Review
           </h2>
+          {lookingAt && (
+            <p>
+              Made-up demonstration: this route looks at a match on a made-up
+              picture. One point over it, 30 m above the ground, then home.
+              Nothing flies until you approve.
+            </p>
+          )}
           {flow.validation && flow.source && (
             <SpecPanel
               source={flow.source}
@@ -564,12 +649,13 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
               round={flow.round}
               canRepair={
                 !!reviewing &&
+                !lookingAt &&
                 !flow.stale &&
                 !flow.validation.ok &&
                 flow.round < 2 &&
                 flow.error?.code !== "replay_miss"
               }
-              canAutoFix={!flow.stale && canAutoFix(flow)}
+              canAutoFix={!lookingAt && !flow.stale && canAutoFix(flow)}
               busy={busy || flow.phase !== "review"}
               onRepair={onRepair}
               onAutoFix={onAutoFix}

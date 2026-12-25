@@ -1,0 +1,95 @@
+.clues {
+  display: grid;
+  gap: var(--space-sm);
+}
+
+.clues p,
+.text {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.warning {
+  color: var(--warn);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.field select {
+  max-width: 100%;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert {
+  display: grid;
+  gap: var(--space-xs);
+  align-content: start;
+  min-width: 0;
+  padding: var(--space-sm);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.frame {
+  position: relative;
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+/* The finder's box: a dark and light ring shows on any ground. */
+.mark {
+  position: absolute;
+  border: 2px solid #fff;
+  outline: 2px solid #000;
+}
+
+.text {
+  font-size: 1rem;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 0 var(--space-sm);
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.actions button[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration: underline;
+}

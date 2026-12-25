@@ -1,0 +1,126 @@
+{
+  "made_up": true,
+  "finder": "standout",
+  "height_m": 30,
+  "picture_px": [160, 120],
+  "searches": [
+    {
+      "id": "a",
+      "description": {
+        "items": [
+          {
+            "item": "tent",
+            "colour": "orange"
+          },
+          {
+            "item": "pack",
+            "colour": "blue"
+          },
+          {
+            "item": "hat",
+            "colour": "red"
+          },
+          {
+            "item": "jacket",
+            "colour": "purple"
+          }
+        ],
+        "last_known": {
+          "lat": 34.2645,
+          "lon": -117.629,
+          "radius_m": 300,
+          "time": "2026-01-01T08:00:00Z"
+        },
+        "made_up": true
+      },
+      "alerts": [
+        {
+          "id": "a1",
+          "item": "hat",
+          "colour": "red",
+          "confidence": 0.8,
+          "picture": "/clues/demo/a1.png",
+          "place": {
+            "lat": 34.264823,
+            "lon": -117.629467
+          },
+          "seen_at": "2026-01-01T09:10:00Z",
+          "status": "waiting"
+        },
+        {
+          "id": "a2",
+          "item": "tent",
+          "colour": "orange",
+          "confidence": 0.78,
+          "picture": "/clues/demo/a2.png",
+          "place": {
+            "lat": 34.264886,
+            "lon": -117.629315
+          },
+          "seen_at": "2026-01-01T09:10:00Z",
+          "status": "waiting"
+        },
+        {
+          "id": "a3",
+          "item": "pack",
+          "colour": "blue",
+          "confidence": 0.72,
+          "picture": "/clues/demo/a3.png",
+          "place": {
+            "lat": 34.265237,
+            "lon": -117.629816
+          },
+          "seen_at": "2026-01-01T09:11:00Z",
+          "status": "waiting"
+        },
+        {
+          "id": "a4",
+          "item": "jacket",
+          "colour": "purple",
+          "confidence": 0.77,
+          "picture": "/clues/demo/a4.png",
+          "place": {
+            "lat": 34.265577,
+            "lon": -117.630127
+          },
+          "seen_at": "2026-01-01T09:12:00Z",
+          "status": "waiting"
+        }
+      ],
+      "boxes": {
+        "a1": [75, 55, 85, 65],
+        "a2": [39, 20, 121, 100],
+        "a3": [72, 50, 88, 70],
+        "a4": [75, 58, 85, 62]
+      }
+    },
+    {
+      "id": "b",
+      "description": {
+        "items": [
+          {
+            "item": "tent",
+            "colour": "green"
+          },
+          {
+            "item": "boots",
+            "colour": "white"
+          },
+          {
+            "item": "jacket",
+            "colour": "grey"
+          }
+        ],
+        "last_known": {
+          "lat": 34.2645,
+          "lon": -117.629,
+          "radius_m": 300,
+          "time": "2026-01-01T08:00:00Z"
+        },
+        "made_up": true
+      },
+      "alerts": [],
+      "boxes": {}
+    }
+  ]
+}

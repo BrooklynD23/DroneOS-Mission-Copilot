@@ -1,0 +1,27 @@
+{
+  "items": {
+    "jacket": { "shape": "rect", "length_m": 0.7, "width_m": 0.55 },
+    "trousers": { "shape": "rect", "length_m": 0.6, "width_m": 0.35 },
+    "hat": { "shape": "ellipse", "length_m": 0.32, "width_m": 0.32 },
+    "helmet": { "shape": "ellipse", "length_m": 0.3, "width_m": 0.24 },
+    "boots": { "shape": "pair", "length_m": 0.32, "width_m": 0.3 },
+    "pack": { "shape": "rect", "length_m": 0.65, "width_m": 0.38 },
+    "tent": { "shape": "rect", "length_m": 2.2, "width_m": 1.6 },
+    "blanket": { "shape": "rect", "length_m": 2.0, "width_m": 1.4 }
+  },
+  "colours": {
+    "black": [28, 28, 32],
+    "white": [232, 232, 228],
+    "red": [190, 30, 35],
+    "green": [40, 135, 60],
+    "yellow": [230, 200, 30],
+    "blue": [35, 80, 180],
+    "brown": [120, 78, 45],
+    "orange": [235, 115, 20],
+    "pink": [230, 110, 160],
+    "purple": [115, 55, 150],
+    "grey": [128, 130, 134]
+  },
+  "distractors": ["rock", "shrub", "flowers", "litter"],
+  "grounds": ["soil", "grass", "scree", "snow"]
+}

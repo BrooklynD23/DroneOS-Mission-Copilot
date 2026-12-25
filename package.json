@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "biome check . && tsc --noEmit",
+    "lint": "biome check . && tsc --noEmit && tsx scripts/check-clue-words.ts",
     "format": "biome format --write .",
     "test": "vitest run --coverage",
     "e2e": "playwright test",

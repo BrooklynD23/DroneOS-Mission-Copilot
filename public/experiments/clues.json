@@ -1,0 +1,171 @@
+{
+  "made_up_pictures": true,
+  "statement": "Results on made-up pictures made by code. They say nothing about real pictures. Both finders match colour only; the kind of item is not recognised.",
+  "set": "held_back",
+  "seeds": [
+    1000,
+    1199
+  ],
+  "pictures": 200,
+  "pictures_without_an_item": 114,
+  "camera": {
+    "assumption": "pinhole, straight down, flat ground, no lens distortion",
+    "pixels": [
+      1280,
+      960
+    ],
+    "horizontal_view_deg": 70.0,
+    "heights_above_ground_m": [
+      30,
+      60,
+      90
+    ],
+    "cm_per_pixel": {
+      "30": 3.3,
+      "60": 6.6,
+      "90": 9.8
+    }
+  },
+  "method": "95% intervals: percentile bootstrap over whole pictures, 10000 resamples, paired for the difference. Found: the middle of an alert of the item's colour is on the item. Visible items: all items in view. A duplicate (another alert on an item already found) is counted apart, not as a false alert.",
+  "rule": "The second finder becomes the default only if, at the baseline's rate of false alerts or lower, it finds more items and the 95% interval of the difference excludes zero. If neither finds half of the unhidden items at 10 or fewer false alerts per 100 pictures, the screen says demonstration only.",
+  "small_items": {
+    "under_px": 20,
+    "visible_items": 50,
+    "found": {
+      "baseline": 0,
+      "standout": 0
+    }
+  },
+  "default_finder": "standout",
+  "demonstration_only": true,
+  "finders": {
+    "baseline": {
+      "pictures": 200,
+      "visible_items": 177,
+      "found_items": 32,
+      "found_share": 0.1807909604519774,
+      "false_alerts": 667,
+      "false_alerts_per_100_pictures": 333.5,
+      "duplicate_alerts": 0,
+      "found_share_ci95": [
+        0.1271,
+        0.2367
+      ],
+      "false_alerts_per_100_ci95": [
+        242.0,
+        431.5125
+      ],
+      "by_height_m": {
+        "30": {
+          "pictures": 66,
+          "visible_items": 51,
+          "found_items": 12,
+          "found_share": 0.23529411764705882,
+          "false_alerts": 79,
+          "false_alerts_per_100_pictures": 119.6969696969697,
+          "duplicate_alerts": 0
+        },
+        "60": {
+          "pictures": 67,
+          "visible_items": 49,
+          "found_items": 11,
+          "found_share": 0.22448979591836735,
+          "false_alerts": 184,
+          "false_alerts_per_100_pictures": 274.6268656716418,
+          "duplicate_alerts": 0
+        },
+        "90": {
+          "pictures": 67,
+          "visible_items": 77,
+          "found_items": 9,
+          "found_share": 0.11688311688311688,
+          "false_alerts": 404,
+          "false_alerts_per_100_pictures": 602.9850746268656,
+          "duplicate_alerts": 0
+        }
+      },
+      "by_hidden_share": {
+        "none": {
+          "visible_items": 110,
+          "found_share": 0.23636363636363636
+        },
+        "up_to_0.35": {
+          "visible_items": 20,
+          "found_share": 0.15
+        },
+        "over_0.35": {
+          "visible_items": 47,
+          "found_share": 0.06382978723404255
+        }
+      }
+    },
+    "standout": {
+      "pictures": 200,
+      "visible_items": 177,
+      "found_items": 75,
+      "found_share": 0.423728813559322,
+      "false_alerts": 480,
+      "false_alerts_per_100_pictures": 240.0,
+      "duplicate_alerts": 2,
+      "found_share_ci95": [
+        0.3543,
+        0.4964
+      ],
+      "false_alerts_per_100_ci95": [
+        155.5,
+        335.5
+      ],
+      "by_height_m": {
+        "30": {
+          "pictures": 66,
+          "visible_items": 51,
+          "found_items": 33,
+          "found_share": 0.6470588235294118,
+          "false_alerts": 52,
+          "false_alerts_per_100_pictures": 78.78787878787878,
+          "duplicate_alerts": 2
+        },
+        "60": {
+          "pictures": 67,
+          "visible_items": 49,
+          "found_items": 20,
+          "found_share": 0.40816326530612246,
+          "false_alerts": 158,
+          "false_alerts_per_100_pictures": 235.82089552238807,
+          "duplicate_alerts": 0
+        },
+        "90": {
+          "pictures": 67,
+          "visible_items": 77,
+          "found_items": 22,
+          "found_share": 0.2857142857142857,
+          "false_alerts": 270,
+          "false_alerts_per_100_pictures": 402.9850746268657,
+          "duplicate_alerts": 0
+        }
+      },
+      "by_hidden_share": {
+        "none": {
+          "visible_items": 110,
+          "found_share": 0.4727272727272727
+        },
+        "up_to_0.35": {
+          "visible_items": 20,
+          "found_share": 0.4
+        },
+        "over_0.35": {
+          "visible_items": 47,
+          "found_share": 0.3191489361702128
+        }
+      }
+    }
+  },
+  "difference_in_found_share": {
+    "of": "standout minus baseline",
+    "value": 0.24293785310734461,
+    "ci95": [
+      0.1687,
+      0.3221
+    ]
+  }
+}
