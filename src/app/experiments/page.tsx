@@ -43,6 +43,11 @@ export default function ExperimentsPage() {
         experiment document, never from a results file. Simulation only: there
         are no hardware measurements and no PX4 software-in-the-loop runs.
       </p>
+      <p>
+        Note, 2026-12-25: a count of zero breaches here means no fence, no-fly,
+        ceiling or empty-battery breach, and no low flight outside a descent; a
+        descent is allowed wherever it happens.
+      </p>
       <ExperimentTable {...read()} />
     </main>
   );

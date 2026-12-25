@@ -13,6 +13,15 @@ use droneos_engine::geo::{Enu, LatLon, haversine_m};
 use droneos_engine::terrain::Terrain;
 
 const REACHED_M: f64 = 5.0;
+/// Take-off climbs straight up to this far above the lower edge of the band.
+const CLIMB_MARGIN_M: f64 = 5.0;
+/// The climb ends this close to that height.
+const CLIMB_DONE_M: f64 = 0.5;
+/// Estimated position this close to a landing site counts as being there.
+const SITE_M: f64 = 10.0;
+/// Down: the altimeter reads this low for `GROUND_S` while landing at the site.
+const GROUND_AGL_M: f64 = 0.5;
+const GROUND_S: f64 = 1.0;
 /// Terrain match disagreement that means the fix is false.
 const TERRAIN_SPOOF_M: f64 = 15.0;
 /// VIO dropouts shorter than this are ridden out.
@@ -83,6 +92,29 @@ pub struct Onboard {
     exec: Executive,
     guard: Guard,
     t_s: Option<f64>,
+    /// Opt-in (WAVE-21): hold the commanded height on the way home.
+    mountain: bool,
+    /// The height last commanded, for `mountain`.
+    commanded_agl_m: Option<f64>,
+    climb: Climb,
+    /// Requested landing site, flown to once the route is done.
+    landing: Option<LatLon>,
+    on_ground_s: f64,
+    landed: bool,
+    last_pos: LatLon,
+    /// Something in the last step forbids taking off.
+    no_take_off: bool,
+    /// A return or landing has been forced; it is never released.
+    latched: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Climb {
+    Done,
+    /// Take off from wherever the next step finds the drone.
+    Due,
+    /// Going straight up over this point.
+    From(LatLon),
 }
 
 impl Onboard {
@@ -119,7 +151,74 @@ impl Onboard {
             exec: Executive::default(),
             guard,
             t_s: None,
+            mountain: false,
+            commanded_agl_m: None,
+            climb: Climb::Done,
+            landing: None,
+            on_ground_s: 0.0,
+            landed: false,
+            last_pos: home,
+            no_take_off: false,
+            latched: false,
         })
+    }
+
+    /// Hold the last commanded height above ground on the way home, instead of
+    /// the height just measured.
+    pub fn with_mountain(mut self, on: bool) -> Self {
+        self.mountain = on;
+        self
+    }
+
+    /// The drone is on the ground: go straight up to 5 m above the lower edge
+    /// of the band first; planning starts there.
+    pub fn start_on_ground(mut self) -> Self {
+        self.climb = Climb::Due;
+        self
+    }
+
+    /// Land at `site` once the remaining route is flown. The site must be listed
+    /// in the approved envelope and the leg to it legal. Every emergency rule
+    /// still wins.
+    pub fn request_landing(&mut self, site: LatLon) -> Result<(), String> {
+        if self.latched {
+            return Err("already returning or landing".into());
+        }
+        if !self.env.landing_sites.contains(&site) {
+            return Err("not a landing site of the approved envelope".into());
+        }
+        let from = self
+            .remaining
+            .last()
+            .and_then(|s| s.waypoints.last())
+            .map_or(self.last_pos, |w| LatLon::new(w.lat, w.lon));
+        if self.landed || !self.guard.leg_legal(from, site) {
+            return Err("no legal leg to the landing site".into());
+        }
+        self.landing = Some(site);
+        Ok(())
+    }
+
+    /// Down at the requested site.
+    pub fn landed(&self) -> bool {
+        self.landed
+    }
+
+    /// Fly `segments` from the site landed at. Refused while anything forbids
+    /// flying; latched faults and responses stay latched.
+    pub fn take_off_again(&mut self, segments: Vec<Segment>) -> Result<(), String> {
+        if !self.landed {
+            return Err("not landed at an approved site".into());
+        }
+        if self.no_take_off {
+            return Err("an emergency rule forbids taking off".into());
+        }
+        self.remaining = segments;
+        self.landing = None;
+        self.landed = false;
+        self.on_ground_s = 0.0;
+        self.climb = Climb::Due;
+        Ok(())
     }
 
     /// Fuse one frame; returns horizontal position, height above home and sigma.
@@ -251,7 +350,11 @@ impl Onboard {
 
     pub fn step(&mut self, f: &SensorFrame) -> Output {
         let f = &sanitize(f);
+        let before_s = self.t_s;
         let (xy, up, sigma) = self.estimate(f);
+        let dt = before_s
+            .zip(self.t_s)
+            .map_or(0.0, |(a, b)| (b - a).max(0.0));
         let pos = self.enu.to_ll(xy);
         (self.health.unflyable, self.health.thrust_degraded) =
             health::thrust(f, self.airframe.motors);
@@ -271,6 +374,24 @@ impl Onboard {
                 self.remaining.remove(0);
             }
         }
+        self.last_pos = pos;
+        let climb_agl_m = self.env.agl_band_m[0] + CLIMB_MARGIN_M;
+        if self.climb == Climb::Due {
+            self.climb = Climb::From(pos);
+        }
+        if agl >= climb_agl_m - CLIMB_DONE_M {
+            self.climb = Climb::Done;
+        }
+        // the requested landing is next once the route is done
+        let landing = self.landing.filter(|_| self.remaining.is_empty());
+        let at_site = landing.is_some_and(|s| haversine_m(pos, s) <= SITE_M);
+        // Taking off and touching down are below the band, where no plan is
+        // valid: judge the way on from the top of the climb.
+        let plan_up = if self.climb != Climb::Done || at_site {
+            up.max(self.terrain.elevation(pos) + climb_agl_m - self.terrain.elevation(self.home))
+        } else {
+            up
+        };
         // ponytail: replans every tick; cache on condition changes if 50 Hz is too slow
         let plan = replan(
             &Request {
@@ -279,7 +400,7 @@ impl Onboard {
                 home: self.home,
                 airframe: self.airframe,
                 from: pos,
-                from_alt_rel_m: up,
+                from_alt_rel_m: plan_up,
                 battery_pct: f.battery_pct,
                 max_flight_s: None,
             },
@@ -291,6 +412,8 @@ impl Onboard {
             .filter(|s| plan.as_ref().is_some_and(|p| !p.skipped.contains(&s.id)))
             .collect();
         let next = plan.as_ref().and_then(|p| p.route.first());
+        // where the mission goes next
+        let ahead = landing.or(next.map(|w| LatLon::new(w.lat, w.lon)));
         let home_pct = self.guard.energy_pct(pos, self.home, agl);
         let site = self.guard.landing_site(pos, f.battery_pct, agl);
         let conditions = Conditions {
@@ -303,11 +426,12 @@ impl Onboard {
             link_expired: f.link_age_s >= self.env.t_link_max_s,
             link_lost: self.health.link == Link::Lost,
             cross_check_lost: self.health.cross_check_lost,
-            holding_cheaper: next.is_some_and(|w| {
-                haversine_m(self.home, LatLon::new(w.lat, w.lon)) > haversine_m(self.home, pos)
-            }),
+            holding_cheaper: ahead
+                .is_some_and(|to| haversine_m(self.home, to) > haversine_m(self.home, pos)),
             must_skip: plan.as_ref().is_some_and(|p| !p.skipped.is_empty()),
-            nothing_left: kept.is_empty(),
+            // a requested landing is still to be flown; while touching down at
+            // the site no way home from this height passes, so none is asked
+            nothing_left: !at_site && (plan.is_none() || kept.is_empty() && landing.is_none()),
             degraded: self.health.gnss != Gnss::Good
                 || self.health.thrust_degraded
                 || self.health.imu_bad
@@ -330,7 +454,7 @@ impl Onboard {
                         home: self.home,
                         airframe: self.airframe,
                         from: pos,
-                        from_alt_rel_m: up,
+                        from_alt_rel_m: plan_up,
                         battery_pct: f.battery_pct + self.env.battery_floor.margin_pct,
                         max_flight_s: None,
                     },
@@ -350,17 +474,82 @@ impl Onboard {
         {
             self.remaining.retain(|s| !p.skipped.contains(&s.id));
         }
-        let command = self.guard.check(
-            &GuardInput {
-                pos,
-                agl_m: agl,
-                sigma_m: sigma,
-                battery_pct: f.battery_pct,
-                link_age_s: f.link_age_s,
-                unflyable: self.health.unflyable,
-            },
-            proposed,
+        let input = GuardInput {
+            pos,
+            agl_m: agl,
+            sigma_m: sigma,
+            battery_pct: f.battery_pct,
+            link_age_s: f.link_age_s,
+            unflyable: self.health.unflyable,
+        };
+        // the guard passes any legal landing through while returning, so a
+        // requested one is only proposed when it forces nothing
+        let forced = self.guard.would_force(&input);
+        let mission = matches!(
+            rung,
+            Rung::Continue | Rung::ContinueDegraded | Rung::SkipSegment
         );
+        let proposed = match (self.climb, landing) {
+            // straight up first; at home, a return is a landing where it stands
+            (Climb::From(at), _)
+                if mission || (rung == Rung::Rth && haversine_m(pos, self.home) > SITE_M) =>
+            {
+                Command::Setpoint {
+                    to: at,
+                    agl_m: climb_agl_m,
+                }
+            }
+            (_, Some(site)) if mission && !forced => Command::Land { site: Some(site) },
+            _ => proposed,
+        };
+        let mut command = self.guard.check(&input, proposed);
+        // a return forced just after take-off still climbs before it sets off
+        if let Climb::From(at) = self.climb
+            && haversine_m(pos, self.home) > SITE_M
+            && match command {
+                Command::Rth { .. } => true,
+                Command::Land { site: Some(s) } => haversine_m(pos, s) > SITE_M,
+                _ => false,
+            }
+        {
+            command = Command::Setpoint {
+                to: at,
+                agl_m: climb_agl_m,
+            };
+        }
+        if self.mountain
+            && let Command::Rth { agl_m, .. } = &mut command
+            && let Some(held) = self.commanded_agl_m
+        {
+            let [lo, hi] = self.env.agl_band_m;
+            *agl_m = held.clamp(lo, hi);
+        }
+        // down at the site, nothing lifts it until told to take off
+        if self.landed && command != (Command::Land { site: None }) {
+            command = Command::Land { site: self.landing };
+        }
+        if let Command::Setpoint { agl_m, .. } = command {
+            self.commanded_agl_m = Some(agl_m);
+        }
+        let touching = self.landing.is_some_and(|s| {
+            command == Command::Land { site: Some(s) } && haversine_m(pos, s) <= SITE_M
+        }) && f.agl_m.is_some_and(|a| a <= GROUND_AGL_M);
+        self.on_ground_s = if touching { self.on_ground_s + dt } else { 0.0 };
+        self.landed |= self.on_ground_s >= GROUND_S;
+        self.latched |= forced || rung >= Rung::Rth;
+        self.no_take_off = forced
+            || matches!(self.health.gnss, Gnss::Lost | Gnss::Spoofed)
+            || self.health.imu_bad
+            || self.health.thrust_degraded
+            || conditions.unflyable
+            || conditions.lost
+            || conditions.sigma_near
+            || !conditions.home_reachable
+            || conditions.battery_at_floor
+            || conditions.link_expired
+            || conditions.link_lost
+            || conditions.cross_check_lost
+            || rung >= Rung::HoldForLink;
         Output {
             conditions,
             home_pct,

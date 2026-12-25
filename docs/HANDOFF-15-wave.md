@@ -4,6 +4,8 @@
 - `droneos-harness` (+ PyO3 `SimEnv`), `droneos-swarm`, `droneos-metrics` + `schemas/interface-01/`, `droneos-policy`.
 - Gate: 303 Rust tests (`--workspace`), 401 pytest, 684 vitest, lint, build, WASM clean, `sweep --ci` 2,000 runs with 0 breaches. These are simulation results, not flight measurements.
 
+*Note added 2026-12-25 (WAVE-21): "0 breaches" above means no fence, no-fly, ceiling or empty-battery breach, and no low flight outside a descent; a descent is allowed wherever it happens. Counted with the code of this date, 442 of 2,000 runs came down more than 10 m from home and every approved site, 35 of them faster than 2 m/s sideways. See [HANDOFF-21](HANDOFF-21-wave.md).*
+
 ## Fixed during the wave
 - First harness gate: 107/2000 runs breached; fixed in `droneos-onboard` only.
 - Review blocker: legal waypoint proposals breached with no faults. The guard now keeps braking and 3-sigma buffers (assumptions) along the leg.

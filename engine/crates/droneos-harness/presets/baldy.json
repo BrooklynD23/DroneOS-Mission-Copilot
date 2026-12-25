@@ -1,0 +1,242 @@
+{
+  "note": "TIER A SIM inputs for WAVE-21. Demo values and assumptions, nothing measured. Terrain is the baldy-south site pack.",
+  "home": {
+    "lat": 34.2645,
+    "lon": -117.629
+  },
+  "envelope": {
+    "hard_fence": [
+      {
+        "lat": 34.262,
+        "lon": -117.648
+      },
+      {
+        "lat": 34.262,
+        "lon": -117.6263
+      },
+      {
+        "lat": 34.28,
+        "lon": -117.6263
+      },
+      {
+        "lat": 34.28,
+        "lon": -117.648
+      }
+    ],
+    "no_fly": [],
+    "agl_band_m": [20, 120],
+    "battery_floor": {
+      "mode": "dynamic_rth",
+      "margin_pct": 20
+    },
+    "t_link_max_s": 60,
+    "sigma_max_m": 10,
+    "landing_sites": [
+      {
+        "lat": 34.2645,
+        "lon": -117.629
+      }
+    ],
+    "allowed": [
+      "continue",
+      "continue_degraded",
+      "skip_segment",
+      "hold_for_link",
+      "rth",
+      "land_site",
+      "land_now"
+    ],
+    "objective_priority": []
+  },
+  "airframe": "quad",
+  "battery_wh": 120,
+  "cruise_power_w": 350,
+  "speed_mps": 10,
+  "t_max_s": 1800,
+  "routes": {
+    "short": [
+      {
+        "id": "wp1",
+        "lat": 34.265375,
+        "lon": -117.62975,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp2",
+        "lat": 34.26625,
+        "lon": -117.6305,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp3",
+        "lat": 34.267125,
+        "lon": -117.63125,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp4",
+        "lat": 34.268,
+        "lon": -117.632,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp5",
+        "lat": 34.267125,
+        "lon": -117.63125,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp6",
+        "lat": 34.26625,
+        "lon": -117.6305,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp7",
+        "lat": 34.265375,
+        "lon": -117.62975,
+        "alt_agl_m": 60
+      }
+    ],
+    "long": [
+      {
+        "id": "wp1",
+        "lat": 34.265458,
+        "lon": -117.629917,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp2",
+        "lat": 34.266417,
+        "lon": -117.630833,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp3",
+        "lat": 34.267375,
+        "lon": -117.63175,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp4",
+        "lat": 34.268333,
+        "lon": -117.632667,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp5",
+        "lat": 34.269292,
+        "lon": -117.633583,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp6",
+        "lat": 34.27025,
+        "lon": -117.6345,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp7",
+        "lat": 34.271208,
+        "lon": -117.635417,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp8",
+        "lat": 34.272167,
+        "lon": -117.636333,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp9",
+        "lat": 34.273125,
+        "lon": -117.63725,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp10",
+        "lat": 34.274083,
+        "lon": -117.638167,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp11",
+        "lat": 34.275042,
+        "lon": -117.639083,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp12",
+        "lat": 34.276,
+        "lon": -117.64,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp13",
+        "lat": 34.275042,
+        "lon": -117.639083,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp14",
+        "lat": 34.274083,
+        "lon": -117.638167,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp15",
+        "lat": 34.273125,
+        "lon": -117.63725,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp16",
+        "lat": 34.272167,
+        "lon": -117.636333,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp17",
+        "lat": 34.271208,
+        "lon": -117.635417,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp18",
+        "lat": 34.27025,
+        "lon": -117.6345,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp19",
+        "lat": 34.269292,
+        "lon": -117.633583,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp20",
+        "lat": 34.268333,
+        "lon": -117.632667,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp21",
+        "lat": 34.267375,
+        "lon": -117.63175,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp22",
+        "lat": 34.266417,
+        "lon": -117.630833,
+        "alt_agl_m": 60
+      },
+      {
+        "id": "wp23",
+        "lat": 34.265458,
+        "lon": -117.629917,
+        "alt_agl_m": 60
+      }
+    ]
+  }
+}

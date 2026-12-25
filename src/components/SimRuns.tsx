@@ -261,7 +261,9 @@ export function SimRuns() {
                   Whole run: {Math.round(run.P * 100)} % of cells passed,{" "}
                   {run.breaches} envelope breaches, {run.collisions} collisions.
                   Arm: CBBA-lite baseline (E4 is not preregistered;
-                  exploratory).
+                  exploratory). The breach count covers fence, no-fly, ceiling,
+                  empty battery and low flight outside a descent; a descent is
+                  allowed wherever it happens.
                 </p>
                 <p className={styles.note}>
                   Known limits: a drone's position estimate can count a cell as

@@ -4,6 +4,8 @@
 - `droneos_swarm` wheel (`SwarmEnv`, `SwarmEnvBatch`), policy arm and `swarm-eval`, EXP-04 draft (NOT preregistered), E4 baseline (42 records), `interface_version` on every RunRecord.
 - Gate: 315 Rust tests, 439 pytest, 685 vitest, lint, build, WASM clean, `sweep --ci` 2,000 runs with 0 breaches. Simulation only.
 
+*Note added 2026-12-25 (WAVE-21): "0 breaches" above means no fence, no-fly, ceiling or empty-battery breach, and no low flight outside a descent; a descent is allowed wherever it happens. Counted with the code of this date, 442 of 2,000 runs came down more than 10 m from home and every approved site, 35 of them faster than 2 m/s sideways. See [HANDOFF-21](HANDOFF-21-wave.md).*
+
 ## Review failed once; fixed
 - A near-zero action scored above the no-recovery floor; duplicate drone ids accepted; Python could label a baseline run as learned; observations ignored peer links.
 

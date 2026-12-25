@@ -246,18 +246,29 @@ impl Guard {
         slope * speed < DESCENT_MPS && agl_m >= lo + margin && agl_m <= hi - margin
     }
 
-    /// The proposed command if it is safe, else a safe replacement.
-    pub fn check(&mut self, i: &GuardInput, proposed: Command) -> Command {
+    /// The strongest response forced so far, this input included.
+    fn level_for(&self, i: &GuardInput) -> Level {
         let home_pct = self.energy_pct(i.pos, self.home, i.agl_m);
         // negated comparisons so that NaN counts as a breach
         let land = i.unflyable || !self.inside(i.pos) || !(i.sigma_m <= self.env.sigma_max_m);
         let back = !(i.link_age_s < self.env.t_link_max_s)
             || !(i.battery_pct > self.env.battery_floor.margin_pct + home_pct);
-        self.level = self.level.max(match (land, back) {
+        self.level.max(match (land, back) {
             (true, _) => Level::Land,
             (_, true) => Level::Return,
             _ => Level::Pass,
-        });
+        })
+    }
+
+    /// Whether `check` would force a return or a landing on this input.
+    pub fn would_force(&self, i: &GuardInput) -> bool {
+        self.level_for(i) != Level::Pass
+    }
+
+    /// The proposed command if it is safe, else a safe replacement.
+    pub fn check(&mut self, i: &GuardInput, proposed: Command) -> Command {
+        let home_pct = self.energy_pct(i.pos, self.home, i.agl_m);
+        self.level = self.level_for(i);
         let safe = self.filter(i.pos, proposed);
         match self.level {
             Level::Pass => safe,

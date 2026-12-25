@@ -18,6 +18,7 @@ pub mod policy_arm;
 pub mod replay;
 pub mod sweep;
 
+pub use droneos_sim::Wind;
 pub use sweep::{Job, ci_jobs, preset_scenarios, preset_schedules, sweep};
 
 use autopilot::Autopilot;
@@ -96,6 +97,23 @@ pub enum Arm {
     Onboard,
     /// Emulation of `NAV_DLL_ACT`=RTH and descend-on-position-loss, not PX4.
     Px4Default,
+}
+
+/// Faster wind than this is refused.
+const MAX_WIND_MPS: f64 = 60.0;
+
+/// Opt-in behaviour (WAVE-21). The default is none of it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Extras {
+    /// Replaces the sim's assumed wind. The autopilot is told the mean and
+    /// keeps its speed through the air at or below the scenario's cruise speed.
+    /// The onboard program and the guard know nothing of it.
+    pub wind: Option<Wind>,
+    /// Onboard: hold the commanded height on the way home. Autopilot: slow down
+    /// on steep ground.
+    pub mountain: bool,
+    /// Start on the ground at home instead of airborne at the first height.
+    pub start_on_ground: bool,
 }
 
 /// Names of `Rung`, in its order.
@@ -182,6 +200,14 @@ pub struct Env {
     trace: Vec<([f64; 3], bool)>,
     /// Estimated position and altimeter of the last `step`, one per control tick.
     estimates: Vec<([f64; 2], f64)>,
+    /// Horizontal point of a take-off still below the band.
+    taking_off: Option<[f64; 2]>,
+    /// Has left the ground at least once.
+    flown: bool,
+    /// Requested landing site.
+    landing: Option<LatLon>,
+    /// Where the descent under way began, east and north.
+    descent_from: Option<[f64; 2]>,
 }
 
 /// What the drone knows about itself, plus its mission waypoint.
@@ -205,6 +231,30 @@ impl Env {
         seed: u64,
         arm: Arm,
     ) -> Result<Self, String> {
+        Self::with_extras(scn, schedule, seed, arm, Extras::default())
+    }
+
+    pub fn with_extras(
+        scn: &Scenario,
+        schedule: &FaultSchedule,
+        seed: u64,
+        arm: Arm,
+        extras: Extras,
+    ) -> Result<Self, String> {
+        if let Some(w) = extras.wind {
+            let [e, n, u] = w.mean_mps;
+            let finite = [e, n, u, w.gust_sigma_mps, w.gust_tau_s]
+                .iter()
+                .all(|v| v.is_finite());
+            let speed = e.hypot(n).hypot(u);
+            if !(finite && speed <= MAX_WIND_MPS && w.gust_sigma_mps >= 0.0 && w.gust_tau_s >= 0.0)
+            {
+                return Err("wind must be finite, at most 60 m/s, spread not negative".into());
+            }
+        }
+        if arm == Arm::Px4Default && (extras.mountain || extras.start_on_ground) {
+            return Err("the px4_default arm takes wind only".into());
+        }
         for e in &schedule.events {
             e.check()?;
             if e.drone_id != "d1" {
@@ -238,40 +288,29 @@ impl Env {
         world.battery.battery_wh = scn.battery_wh;
         world.battery.cruise_power_w = scn.cruise_power_w;
         world.faults = schedule.events.clone();
+        if let Some(wind) = extras.wind {
+            world.wind = wind;
+        }
         let world = Arc::new(world);
         let mut rng = Rng::new(seed);
-        let state = State::new(world.clone(), [0.0, 0.0, first.alt_agl_m], &mut rng);
+        let start_m = if extras.start_on_ground {
+            0.0
+        } else {
+            first.alt_agl_m
+        };
+        let state = State::new(world.clone(), [0.0, 0.0, start_m], &mut rng);
 
-        let home_ground = scn.terrain.elevation(scn.home);
-        let segments = scn
-            .route
-            .iter()
-            .map(|w| {
-                let amsl = scn.terrain.elevation(LatLon::new(w.lat, w.lon)) + w.alt_agl_m;
-                Segment {
-                    id: w.id.clone(),
-                    waypoints: vec![EngineWaypoint {
-                        id: w.id.clone(),
-                        lat: w.lat,
-                        lon: w.lon,
-                        alt_amsl_m: amsl,
-                        alt_agl_m: w.alt_agl_m,
-                        alt_rel_home_m: amsl - home_ground,
-                        action: Action::Photo,
-                        gimbal: None,
-                        hold_s: None,
-                        yaw_deg: None,
-                    }],
-                }
-            })
-            .collect();
-        let onboard = Onboard::new(
+        let mut onboard = Onboard::new(
             scn.envelope.clone(),
             scn.home,
             scn.terrain.clone(),
             airframe,
-            segments,
-        )?;
+            segments(scn, &scn.route),
+        )?
+        .with_mountain(extras.mountain);
+        if extras.start_on_ground {
+            onboard = onboard.start_on_ground();
+        }
         Ok(Self {
             proposal_guard: Guard::new(
                 scn.envelope.clone(),
@@ -279,7 +318,7 @@ impl Env {
                 airframe.pct_per_m(),
                 airframe.pct_per_s(),
             ),
-            autopilot: Autopilot::new(scn),
+            autopilot: Autopilot::new(scn, &extras),
             enu: Enu::new(scn.home),
             reached: vec![false; scn.route.len()],
             believed: vec![false; scn.route.len()],
@@ -296,12 +335,41 @@ impl Env {
             breaches: Vec::new(),
             last: None,
             max_rung: Rung::Continue,
-            agl_read: first.alt_agl_m,
+            agl_read: start_m,
+            taking_off: extras.start_on_ground.then_some([0.0; 2]),
+            flown: !extras.start_on_ground,
+            landing: None,
+            descent_from: None,
             link_age_s: 0.0,
             end: None,
             trace: Vec::new(),
             estimates: Vec::new(),
         })
+    }
+
+    /// Ask the onboard program to land at an approved site once the route is
+    /// flown. The run then goes on after that touchdown.
+    pub fn request_landing(&mut self, site: LatLon) -> Result<(), String> {
+        self.onboard.request_landing(site)?;
+        self.landing = Some(site);
+        self.autopilot.opt_in();
+        Ok(())
+    }
+
+    /// Down at the requested site, as far as the onboard program knows.
+    pub fn landed(&self) -> bool {
+        self.onboard.landed()
+    }
+
+    /// Fly `route` from that site. Coverage still counts the scenario's route.
+    pub fn take_off_again(&mut self, route: &[Waypoint]) -> Result<(), String> {
+        self.onboard.take_off_again(segments(&self.scn, route))?;
+        self.autopilot.take_off();
+        self.landing = None;
+        let p = self.state.pos_m();
+        self.taking_off = Some([p[0], p[1]]);
+        self.flown = false;
+        Ok(())
     }
 
     /// Which route waypoints the true position has passed.
@@ -419,7 +487,10 @@ impl Env {
     /// Replace a mission setpoint with a proposal that passes validator and
     /// guard. Contingency commands are never replaced.
     fn propose(&mut self, out: &Output, f: &SensorFrame, p: [f64; 3]) -> Option<Command> {
-        if !matches!(out.command, Command::Setpoint { .. }) || out.rung >= Rung::HoldForLink {
+        if !matches!(out.command, Command::Setpoint { .. })
+            || out.rung >= Rung::HoldForLink
+            || self.taking_off.is_some()
+        {
             return None;
         }
         let to = self.enu.to_ll([p[0], p[1]]);
@@ -541,7 +612,12 @@ impl Env {
         let agl = self.true_agl();
         let airborne = agl > AIRBORNE_M;
         self.trace.push((pos, airborne));
-        let landing = self.autopilot.descending();
+        let descending = self.autopilot.descending();
+        if !descending {
+            self.descent_from = None;
+        } else if self.descent_from.is_none() {
+            self.descent_from = Some([pos[0], pos[1]]);
+        }
         for (w, reached) in self.scn.route.iter().zip(&mut self.reached) {
             let at = self.enu.to_xy(LatLon::new(w.lat, w.lon));
             *reached |= (pos[0] - at[0]).hypot(pos[1] - at[1]) <= REACH_M
@@ -549,13 +625,32 @@ impl Env {
         }
         let env = &self.scn.envelope;
         let [lo, hi] = env.agl_band_m;
+        // a take-off climbs out of the ground: excused while straight up
+        if agl >= lo {
+            self.taking_off = None;
+        }
+        let climbing_out = self
+            .taking_off
+            .is_some_and(|at| (pos[0] - at[0]).hypot(pos[1] - at[1]) <= SITE_M);
+        self.flown |= airborne;
+        // Low is allowed for a descent. In an opted-in run only at home, at an
+        // approved site, or within `SITE_M` of where it began; a descent that
+        // wanders off is a breach. Other runs are judged as before.
+        let near = |p: LatLon| haversine_m(ll, p) <= SITE_M;
+        let strict = self.autopilot.opted_in();
+        let landing = self.descent_from.is_some_and(|from| {
+            !strict
+                || (pos[0] - from[0]).hypot(pos[1] - from[1]) <= SITE_M
+                || near(self.scn.home)
+                || env.landing_sites.iter().any(|&s| near(s))
+        });
         let now = [
             !point_in_ring(ll.xy(), &ring_xy(&env.hard_fence)),
             env.no_fly
                 .iter()
                 .any(|z| point_in_ring(ll.xy(), &ring_xy(&z.ring))),
-            // below the band is allowed only while a commanded landing descends
-            !landing && agl < lo,
+            // below the band is allowed only for a landing or a take-off
+            !landing && !climbing_out && agl < lo,
             agl > hi,
             airborne && self.state.energy_used_wh() >= self.scn.battery_wh,
         ];
@@ -568,8 +663,14 @@ impl Env {
             }
             *was = is;
         }
-        if !airborne {
-            let near = |p: LatLon| haversine_m(ll, p) <= SITE_M;
+        // on the ground with more to come: not yet off, or waiting at the site
+        let climbing = self
+            .last
+            .is_some_and(|o| matches!(o.command, Command::Setpoint { .. }));
+        let waiting = (!self.flown && (self.max_rung < Rung::Rth || climbing)
+            || self.max_rung < Rung::Rth && self.landing.is_some_and(near))
+            && self.state.t_s() < self.scn.t_max_s;
+        if !airborne && !waiting {
             self.end = Some(if near(self.scn.home) {
                 "landed_home"
             } else if env.landing_sites.iter().any(|&s| near(s)) {
@@ -644,6 +745,32 @@ impl Env {
             max_rung: RUNGS[self.max_rung as usize],
         }
     }
+}
+
+/// One segment per waypoint, named by its id.
+fn segments(scn: &Scenario, route: &[Waypoint]) -> Vec<Segment> {
+    let home_ground = scn.terrain.elevation(scn.home);
+    route
+        .iter()
+        .map(|w| {
+            let amsl = scn.terrain.elevation(LatLon::new(w.lat, w.lon)) + w.alt_agl_m;
+            Segment {
+                id: w.id.clone(),
+                waypoints: vec![EngineWaypoint {
+                    id: w.id.clone(),
+                    lat: w.lat,
+                    lon: w.lon,
+                    alt_amsl_m: amsl,
+                    alt_agl_m: w.alt_agl_m,
+                    alt_rel_home_m: amsl - home_ground,
+                    action: Action::Photo,
+                    gimbal: None,
+                    hold_s: None,
+                    yaw_deg: None,
+                }],
+            }
+        })
+        .collect()
 }
 
 /// A whole run with no proposals.

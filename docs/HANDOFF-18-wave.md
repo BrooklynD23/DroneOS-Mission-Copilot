@@ -5,6 +5,8 @@
 - Gate: 320 Rust tests, 439 pytest, 726 vitest, lint, build, WASM clean, `sweep --ci` 2,000 runs with 0 breaches; e2e 26 passed (builder run, temporary config).
 - Review failed once (swarm legend credit, a height clamp shown as a guard override, EXP-02 held-out exposure); fixed.
 
+*Note added 2026-12-25 (WAVE-21): "0 breaches" above means no fence, no-fly, ceiling or empty-battery breach, and no low flight outside a descent; a descent is allowed wherever it happens. Counted with the code of this date, 442 of 2,000 runs came down more than 10 m from home and every approved site, 35 of them faster than 2 m/s sideways. See [HANDOFF-21](HANDOFF-21-wave.md).*
+
 ## WAVE-17 (PX4 SITL) not built
 Needs Docker/WSL2 (HUMAN-04). No PX4 results exist; the loader rejects that label.
 

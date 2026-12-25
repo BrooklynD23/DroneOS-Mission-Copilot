@@ -23,9 +23,9 @@
 | WAVE-18 research-ui | passed | — |
 | WAVE-19 mountain-routes | passed | gate ok 2026-12-25; independent review passed, minor fixes checked by rerun; e2e 27/27 with the installed Chromium; plan only, not flown |
 | WAVE-20 weather | planned | needs airframe-twin WAVE-01 and HUMAN-10 |
-| WAVE-21 fly-the-mountain | in progress | — |
+| WAVE-21 fly-the-mountain | passed | gate ok 2026-12-25; independent review failed once, passed the second time; short route `flyable: true`, landing at the far point not possible, long route not flyable; simulation only |
 | WAVE-22 handover | planned | needs WAVE-20, 21 and HUMAN-13 |
-| WAVE-23 possible-match | planned | — |
+| WAVE-23 possible-match | in progress | — |
 | WAVE-24 search-score | planned | needs WAVE-21, 23 |
 | WAVE-25 case-studies | planned | needs WAVE-22 and HUMAN-12 |
 
@@ -55,6 +55,7 @@
 - 2026-12-23: WAVE-16 passed after one review failure (unfair no-op credit and labelling); see HANDOFF-16-wave.md.
 - 2026-12-23: WAVE-18 passed after one review failure; WAVE-17 skipped (HUMAN-04). See HANDOFF-18-wave.md for owner decisions.
 - 2026-12-25: WAVE-19 passed; Mt. Baldy is in the app as a plan only. See HANDOFF-19-wave.md. Next: WAVE-21 (WAVE-20 waits for airframe-twin WAVE-01).
+- 2026-12-25: WAVE-21 passed after one review failure (a fault during landing flew the drone sideways into the ground, unrecorded). See HANDOFF-21-wave.md, including its open decisions. Next: WAVE-23.
 
 - 2026-12-23: WAVE-13 done; see HANDOFF-13-wave.md.
 

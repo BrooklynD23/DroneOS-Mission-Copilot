@@ -32,7 +32,7 @@ Rules and messages: airframe-twin `docs/PROTOCOL.md` §9–10. Delivery means la
 
 ## Wave gate
 - Commands: common gate core `&& (cd engine && cargo run --release -p droneos-handover -- demo --seeds 0..50 --out /tmp/handover) && pnpm exec tsx scripts/check-link.ts --recordings /tmp/handover --min-runs 50 --min-messages 6`
-- `demo` uses the short Baldy route if `public/experiments/mountain-short.json` says `flyable: true`, otherwise gentle made-up ground. It prints which.
+- `demo` reads `landing_mission` in `public/experiments/mountain-short.json`. It uses the short Baldy route only if `flyable` and `landing_mission.possible` are both true, otherwise gentle made-up ground. It prints which. `flyable` alone says nothing about landing: at the far point (477 m) `possible` is false (WAVE-21).
 - The checker fails on any rule finding, fewer than 50 runs, a run with fewer than 6 messages (a run refused before take-off may have fewer if its ending says so), any envelope breach, or fewer than three different endings.
 - When airframe-twin is next to this repo: its `link check` gives the same findings on the same recordings. Only then may the docs say "two independent implementations agree".
 - Review focus: can any message start or change a flight without an approval for exactly that task?
