@@ -1,13 +1,14 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createAnthropicProvider } from "./anthropic";
+import baldySouth from "./fixtures/baldy-south.json";
 import injection from "./fixtures/injection.json";
 import northRoof from "./fixtures/north-roof.json";
 import solarEast from "./fixtures/solar-east.json";
 import { createReplayProvider, Fixture } from "./replay";
 import type { Provider } from "./types";
 
-const FIXTURES = [...northRoof, ...solarEast, ...injection].map((f) =>
-  Fixture.parse(f),
+const FIXTURES = [...northRoof, ...solarEast, ...injection, ...baldySouth].map(
+  (f) => Fixture.parse(f),
 );
 
 export function selectProvider({

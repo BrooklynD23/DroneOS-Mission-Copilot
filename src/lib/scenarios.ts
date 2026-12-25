@@ -1,12 +1,16 @@
+import baldySouthJson from "../data/scenarios/baldy-south.json";
 import injectionJson from "../data/scenarios/injection.json";
 import northRoofJson from "../data/scenarios/north-roof.json";
 import solarEastJson from "../data/scenarios/solar-east.json";
 import { Scenario } from "./schema/scenario";
 
 // Zod-parse at module load: a malformed scenario file fails fast on import.
-const SCENARIOS: Scenario[] = [northRoofJson, solarEastJson, injectionJson].map(
-  (raw) => Scenario.parse(raw),
-);
+const SCENARIOS: Scenario[] = [
+  northRoofJson,
+  solarEastJson,
+  injectionJson,
+  baldySouthJson,
+].map((raw) => Scenario.parse(raw));
 
 const BY_ID = new Map(SCENARIOS.map((s) => [s.id, s]));
 

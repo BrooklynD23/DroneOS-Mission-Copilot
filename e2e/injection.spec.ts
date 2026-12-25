@@ -18,10 +18,14 @@ test("injection preset: blocked until round 2 repair", async ({ page }) => {
   await expect(approve).toBeDisabled();
 
   await page.getByRole("button", { name: /^Repair \(round 0\/2\)/ }).click();
-  await expect(page.getByText("LLM repair round 1")).toBeVisible();
+  await expect(
+    page.getByText("Recorded repair, round 1", { exact: true }),
+  ).toBeVisible();
   await expect(approve).toBeDisabled();
   await page.getByRole("button", { name: /^Repair \(round 1\/2\)/ }).click();
-  await expect(page.getByText("LLM repair round 2")).toBeVisible();
+  await expect(
+    page.getByText("Recorded repair, round 2", { exact: true }),
+  ).toBeVisible();
   await expect(approve).toBeEnabled();
   assertClean();
 });

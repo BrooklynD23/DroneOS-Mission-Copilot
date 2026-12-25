@@ -107,3 +107,45 @@ describe("dronePoses", () => {
     expect(poses[0]?.heading).toBeCloseTo(0); // east, radians from +x
   });
 });
+
+describe("buildRoute, way home", () => {
+  const home = { lat: 47, lon: 8 };
+  const far = [wp("w1", 47, 8.01)];
+  const failing = { home, failing: true, label: "✗ Way home: high" };
+  const build = (wayHome?: typeof failing) =>
+    buildRoute(far, [], frame, RAMP, wayHome);
+
+  it("is absent unless asked", () => {
+    expect(build().wayHome).toBeUndefined();
+  });
+
+  it("goes from the last waypoint down to home, in dashes when failing", () => {
+    const leg = build(failing).wayHome;
+    if (!leg) throw new Error("no leg");
+    const z = Array.from(leg.ribbon.positions).filter((_, i) => i % 3 === 2);
+    expect(Math.max(...z)).toBeCloseTo(30);
+    expect(Math.min(...z)).toBeGreaterThanOrEqual(0);
+    // several separate quads: a dash, not colour alone
+    expect(leg.ribbon.indices.length / 6).toBeGreaterThan(2);
+    expect(leg.label).toBe(failing.label);
+    expect(leg.color).toBe(TOKENS.bad);
+  });
+
+  it("drops height lines to the ground and labels the highest point", () => {
+    // The leg falls faster than this ground is high near home.
+    const leg = build(failing).wayHome;
+    if (!leg) throw new Error("no leg");
+    expect(leg.sticks.length % 6).toBe(0);
+    expect(leg.sticks.length).toBeGreaterThan(0);
+    for (let i = 0; i < leg.sticks.length; i += 6) {
+      expect(leg.sticks[i + 2]).toBeGreaterThan(leg.sticks[i + 5] as number);
+    }
+    expect(leg.labelAt[2]).toBeGreaterThan(0);
+  });
+
+  it("is one solid ribbon in the route colour once it passes", () => {
+    const leg = build({ ...failing, failing: false }).wayHome;
+    expect(leg?.ribbon.indices).toHaveLength(6);
+    expect(leg?.color).toBe(TOKENS.route);
+  });
+});

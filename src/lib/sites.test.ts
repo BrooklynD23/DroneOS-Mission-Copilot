@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { getScenario, listScenarios } from "./scenarios";
 import { SitePack } from "./schema/site";
@@ -44,6 +44,50 @@ describe("committed site packs", () => {
     expect(pack.terrain.kind).toBe("grid");
     expect(pack.buildings.length).toBeGreaterThan(0);
     expect(pack.surface).toBeUndefined();
+  });
+});
+
+describe("baldy-south pack (real terrain)", () => {
+  const file = "public/sites/baldy-south/terrain.json";
+
+  it("loads with the WAVE-19 values and says what is not checked", async () => {
+    const { site, buildings, surface } = await loadSite("baldy-south");
+    expect(site).toMatchObject({
+      title: "Mt. Baldy south",
+      home: { lat: 34.2645, lon: -117.629 },
+      ceiling_m: 900,
+      agl_band_m: [20, 120],
+      no_fly: [],
+    });
+    expect(site.attribution).toContain("Wilderness boundary: not checked");
+    expect(site.attribution.join(" ")).toMatch(/USGS 3DEP.*public domain/);
+    expect(buildings).toEqual([]);
+    expect(surface).toBeUndefined();
+  });
+
+  it("has no missing heights and is under 2 MB", async () => {
+    const { terrain } = await loadSite("baldy-south");
+    if (terrain.kind !== "grid") throw new Error("not a grid");
+    expect(terrain.heights_m).toHaveLength(terrain.rows * terrain.cols);
+    expect(terrain.heights_m.every((h) => Number.isFinite(h) && h > 0)).toBe(
+      true,
+    );
+    expect(statSync(file).size).toBeLessThan(2 * 1024 * 1024);
+    // Covers the box.
+    expect(terrain.lat0).toBeLessThan(34.262);
+    expect(terrain.lon0).toBeLessThan(-117.648);
+    expect(terrain.lat0 + terrain.dlat * (terrain.rows - 1)).toBeGreaterThan(
+      34.28,
+    );
+    expect(terrain.lon0 + terrain.dlon * (terrain.cols - 1)).toBeGreaterThan(
+      -117.6263,
+    );
+  });
+
+  it("has the same home as the scenario", async () => {
+    const scenario = getScenario("baldy-south");
+    const pack = scenario && (await loadScenarioSite(scenario));
+    expect(pack?.site.home).toEqual(scenario?.home);
   });
 });
 

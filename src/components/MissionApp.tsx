@@ -40,6 +40,7 @@ import {
   replayBlocker,
   routeOf,
 } from "@/lib/ui/spec-form";
+import { wayHomeOf } from "@/lib/ui/way-home";
 import { ExportBar } from "./ExportBar";
 import styles from "./MissionApp.module.css";
 import { ModeBanner } from "./ModeBanner";
@@ -63,6 +64,12 @@ const Mission3D = dynamic(
     loading: () => <p className={styles.mapLoading}>Loading 3D view…</p>,
   },
 );
+
+// This site's route has not been flown in the simulator (WAVE-21), and the
+// replay, which only moves the drone along it, reads the battery too kindly.
+const PLAN_ONLY_SITE = "baldy-south";
+const PLAN_ONLY_TEXT =
+  "Plan only. Not flown in the physics simulator. Calm air assumed.";
 
 // Stable empties: a new array would rebuild the 3D scene on every replay tick.
 const NONE: never[] = [];
@@ -135,6 +142,13 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
   };
 
   const scenario = scenarios.find((s) => s.id === flow.scenarioId) ?? first;
+  const planOnly = scenario.site_pack_id === PLAN_ONLY_SITE;
+  const stats = flow.validation?.stats;
+  // Replay mode plays a fixture, and this site's is written by make-baldy.ts.
+  const planOnlyText =
+    mode === "replay"
+      ? `${PLAN_ONLY_TEXT} Route made by a script.`
+      : PLAN_ONLY_TEXT;
   const code = accessCode || undefined;
   const busy = flow.phase === "planning" || flow.phase === "repairing";
 
@@ -298,7 +312,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
 
   const onExport = async (format: ExportFormat, flight?: number) => {
     const { compiled, spec } = flow;
-    if (!compiled || !spec || exportBlocker(flow)) return;
+    if (!compiled || !spec || exportBlocker(flow, planOnly)) return;
     setExportError(null);
     try {
       const site = await siteOf(scenario);
@@ -382,6 +396,16 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     [replay],
   );
   const site = pack?.id === scenario.id ? pack : undefined;
+  const violations = flow.validation?.violations;
+  const flights = flow.compiled?.flights?.length;
+  // Stable between replay ticks, so the 3D scene is not rebuilt.
+  const wayHome = useMemo(
+    () =>
+      planOnly
+        ? wayHomeOf(route.length, violations ?? NONE, flights)
+        : undefined,
+    [planOnly, route, violations, flights],
+  );
   const badIds = (flow.validation?.violations ?? []).flatMap((v) =>
     v.waypoint_id ? [v.waypoint_id] : [],
   );
@@ -393,6 +417,11 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
     <div className={styles.layout}>
       <div className={styles.banner}>
         <ModeBanner mode={mode} model={model} />
+        {planOnly && (
+          <p className={styles.panel}>
+            <span aria-hidden="true">⚠</span> <strong>{planOnlyText}</strong>
+          </p>
+        )}
       </div>
       <div className={styles.map}>
         <fieldset className={styles.views}>
@@ -422,6 +451,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
             badWaypointIds={replay ? NONE : badIds}
             drone={drone}
             pois={scenario.pois}
+            wayHome={wayHome}
           />
         ) : (
           <div className={styles.view3d}>
@@ -447,6 +477,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
                   }
                   drones={drones}
                   t={t}
+                  wayHome={wayHome}
                 />
               </>
             )}
@@ -527,6 +558,8 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
               note={replayBlocker(flow.mission, flow.compiled)}
               approved={["approved", "flying", "report"].includes(flow.phase)}
               validation={flow.validation}
+              heightChecked={!!scenario.site_pack_id}
+              recordedRepair={mode === "replay"}
               diffs={flow.diffs}
               round={flow.round}
               canRepair={
@@ -548,7 +581,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           {flow.compiled && flow.source === "spec" && (
             <ExportBar
               flights={flow.compiled.flights?.length ?? 1}
-              blocked={exportBlocker(flow)}
+              blocked={exportBlocker(flow, planOnly)}
               error={exportError}
               onExport={onExport}
             />
@@ -574,6 +607,11 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
               }}
               onPlayPause={() => setPlaying((p) => !p)}
               onSpeed={setSpeed}
+              validatorBattery={
+                planOnly && stats
+                  ? `${Math.round(stats.reserve_left_pct)}% left after ${Math.round(stats.flight_s)} s of flight (the replay clock is shorter)`
+                  : undefined
+              }
             />
           ) : (
             <p className={styles.body}>{PLACEHOLDER.fly}</p>
@@ -587,6 +625,7 @@ export function MissionApp({ scenarios, tileUrl }: MissionAppProps) {
           <h2 id="report-heading" className={styles.title}>
             Report
           </h2>
+          {planOnly && <p>{planOnlyText}</p>}
           {replay && report ? (
             <ReportPanel
               report={report}

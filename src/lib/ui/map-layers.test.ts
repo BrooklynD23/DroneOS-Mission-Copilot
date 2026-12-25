@@ -4,7 +4,9 @@ import {
   areaDrawFeature,
   baseStyle,
   buildingsData,
+  COLORS,
   hillshadeData,
+  homeLegLayers,
   markerSpecs,
   overlayData,
   overlayLayers,
@@ -180,5 +182,65 @@ describe("area drawing", () => {
       selfIntersectable: false,
       coordinates: { draggable: true, midpoints: true, deletable: true },
     });
+  });
+});
+
+describe("way home", () => {
+  const failing = { failing: true, label: "✗ Way home: 219 m above ground" };
+
+  it("draws nothing extra unless asked", () => {
+    expect(overlayData(input).homeLeg.features).toEqual([]);
+    expect(markerSpecs(input)).toEqual(
+      markerSpecs({ ...input, wayHome: undefined }),
+    );
+    expect(overlayLayers().map((l) => l.id)).not.toContain("home-leg-failing");
+  });
+
+  it("runs from the last waypoint to home", () => {
+    const [leg] = overlayData({ ...input, wayHome: failing }).homeLeg.features;
+    expect(leg?.geometry.coordinates).toEqual([
+      [11, 2],
+      [10, 1],
+    ]);
+  });
+
+  it("is dashed as well as red when failing, and labelled", () => {
+    const layers = homeLegLayers();
+    const paint = (id: string) =>
+      layers.find((l) => l.id === id)?.paint as Record<string, unknown>;
+    expect(paint("home-leg-failing")["line-dasharray"]).toBeDefined();
+    expect(paint("home-leg-failing")["line-color"]).toBe(COLORS.violation);
+    // Offset: the leg home lies on the same ground track as the way out.
+    // Clear of the 24 px waypoint markers.
+    expect(paint("home-leg-failing")["line-offset"]).toBeGreaterThan(24);
+    expect(markerSpecs({ ...input, wayHome: failing })).toContainEqual(
+      expect.objectContaining({
+        lngLat: [10.5, 1.5],
+        text: `${failing.label}\n(drawn beside the way out)`,
+        title: `${failing.label} (drawn beside the way out)`,
+        variant: "violation",
+      }),
+    );
+  });
+
+  it("sets the label beside the line, on the side the line is offset to", () => {
+    const label = markerSpecs({ ...input, wayHome: failing }).find((m) =>
+      m.text.startsWith(failing.label),
+    );
+    // Heading south-west to home: the right-hand side is north-west.
+    expect(label?.offset?.[0]).toBeLessThan(-100);
+    expect(label?.offset?.[1]).toBeLessThan(0);
+    const south = markerSpecs({
+      ...input,
+      home: { lat: 3, lon: 10 },
+      wayHome: failing,
+    }).find((m) => m.text.startsWith(failing.label));
+    expect(south?.offset?.[0]).toBeGreaterThan(100);
+  });
+
+  it("is not drawn at all once it passes", () => {
+    const ok = { failing: false, label: "Way home" };
+    expect(markerSpecs({ ...input, wayHome: ok })).toEqual(markerSpecs(input));
+    expect(overlayData({ ...input, wayHome: ok }).homeLeg.features).toEqual([]);
   });
 });

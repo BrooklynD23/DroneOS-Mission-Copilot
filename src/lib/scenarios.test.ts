@@ -18,14 +18,19 @@ function inside(ll: LatLon, ring: Ring): boolean {
   return booleanPointInPolygon(point([ll.lon, ll.lat]), fencePolygon(ring));
 }
 
+// The three demo scenarios share one set of values; `baldy-south` has its own.
+const DEMOS = ["north-roof", "solar-east", "injection"];
+
 describe("scenarios", () => {
   const scenarios = listScenarios();
+  const demos = scenarios.filter((s) => DEMOS.includes(s.id));
 
-  it("loads all three scenarios and each parses as Scenario", () => {
+  it("loads all four scenarios and each parses as Scenario", () => {
     expect(scenarios.map((s) => s.id)).toEqual([
       "north-roof",
       "solar-east",
       "injection",
+      "baldy-south",
     ]);
     for (const s of scenarios) {
       expect(Scenario.safeParse(s).success).toBe(true);
@@ -44,7 +49,7 @@ describe("scenarios", () => {
   });
 
   it("keeps every POI inside the geofence", () => {
-    for (const s of scenarios) {
+    for (const s of demos) {
       expect(s.pois.length).toBeGreaterThan(0);
       for (const poi of s.pois) {
         expect(inside(poi, s.constraints.geofence)).toBe(true);
@@ -58,7 +63,8 @@ describe("scenarios", () => {
       "solar-east": 60,
       injection: 60,
     };
-    for (const s of scenarios) {
+    expect(demos.map((s) => s.id)).toEqual(DEMOS);
+    for (const s of demos) {
       const c = s.constraints;
       expect(c.ceiling_m).toBe(ceilings[s.id]);
       expect(c.min_alt_m).toBe(5);
@@ -70,6 +76,31 @@ describe("scenarios", () => {
       expect(c.no_fly.map((z) => z.id)).toContain("parking-lot");
       expect(s.preset_requests.length).toBeGreaterThan(0);
     }
+  });
+
+  it("applies the WAVE-19 values to baldy-south", () => {
+    const s = getScenario("baldy-south");
+    expect(s?.site_pack_id).toBe("baldy-south");
+    expect(s?.home).toEqual({ lat: 34.2645, lon: -117.629 });
+    expect(s?.constraints).toMatchObject({
+      geofence: [
+        { lat: 34.262, lon: -117.648 },
+        { lat: 34.262, lon: -117.6263 },
+        { lat: 34.28, lon: -117.6263 },
+        { lat: 34.28, lon: -117.648 },
+      ],
+      no_fly: [],
+      ceiling_m: 900,
+      max_leg_m: 2000,
+      battery_wh: 120,
+      cruise_power_w: 350,
+      reserve_pct: 20,
+    });
+    expect(s?.preset_requests).toEqual(["Fly up the mountain and come home"]);
+    // No point of interest: a synthetic replay sees nothing on a mountain.
+    expect(s?.pois).toEqual([]);
+    for (const p of s?.area ?? [])
+      expect(inside(p, s?.constraints.geofence ?? [])).toBe(true);
   });
 
   it("getScenario returns the scenario for a known id", () => {

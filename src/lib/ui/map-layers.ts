@@ -11,6 +11,7 @@ import type { Building, Terrain } from "../schema/engine";
 import { type LatLon, Ring } from "../schema/geo";
 import type { Waypoint } from "../schema/mission";
 import type { Poi } from "../schema/scenario";
+import type { WayHome } from "./way-home";
 
 export const COLORS = {
   fence: "#79b8ff",
@@ -31,6 +32,8 @@ export type OverlayInput = {
   path: readonly Waypoint[];
   badWaypointIds: readonly string[];
   pois: readonly Poi[];
+  /** The leg from the last waypoint home; drawn only while it fails. */
+  wayHome?: WayHome;
 };
 
 export type MarkerSpec = {
@@ -38,6 +41,8 @@ export type MarkerSpec = {
   text: string;
   title: string;
   variant: "home" | "nofly" | "poi" | "waypoint" | "violation";
+  /** Pixels from `lngLat`, x right and y down. */
+  offset?: [number, number];
 };
 
 const lngLat = (p: LatLon): [number, number] => [p.lon, p.lat];
@@ -92,6 +97,55 @@ function circle(c: LatLon, radiusM: number, steps = 32): Position[] {
   return [...pts, pts[0] as Position];
 }
 
+/**
+ * `[[last waypoint, home]]` while the leg fails, else nothing: a passing one
+ * beside the way out would only be a stub next to home.
+ */
+function homeLeg(input: OverlayInput): [number, number][][] {
+  const last = input.path.at(-1);
+  return input.wayHome?.failing && last
+    ? [[lngLat(last), lngLat(input.home)]]
+    : [];
+}
+
+// Beside the way out, which can lie on the same ground track, and clear of its
+// waypoint markers.
+const HOME_LEG_OFFSET_PX = 32;
+// Half the label's width and a gap, so it sits beside the line, not on it.
+const HOME_LABEL_PX = 140;
+
+/** To the right of the leg's direction, where `line-offset` draws it. */
+function homeLabelOffset([from, to]: [number, number][]): [number, number] {
+  const [x0, y0] = from as [number, number];
+  const [x1, y1] = to as [number, number];
+  // screen axes: x east, y south
+  const dx = (x1 - x0) * Math.cos((y0 * Math.PI) / 180);
+  const dy = y0 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const [nx, ny] = [-dy / len, dx / len];
+  return [
+    Math.round(Math.sign(nx || 1) * HOME_LABEL_PX),
+    Math.round(ny * HOME_LEG_OFFSET_PX),
+  ];
+}
+
+/** The layer for `overlayData().homeLeg`: dashed as well as red. */
+export function homeLegLayers(): LayerSpecification[] {
+  return [
+    {
+      id: "home-leg-failing",
+      type: "line",
+      source: "homeLeg",
+      paint: {
+        "line-color": COLORS.violation,
+        "line-width": 4,
+        "line-offset": HOME_LEG_OFFSET_PX,
+        "line-dasharray": [2, 1],
+      },
+    },
+  ];
+}
+
 export function overlayData(input: OverlayInput) {
   const bad = new Set(input.badWaypointIds);
   const legs = input.path.slice(1).map((to, i): Feature<LineString> => {
@@ -112,6 +166,15 @@ export function overlayData(input: OverlayInput) {
     area: collection(input.editableArea ? [] : [polygon(closed(input.area))]),
     pois: collection(input.pois.map((p) => polygon(circle(p, p.radius_m)))),
     route: collection(legs),
+    homeLeg: collection(
+      homeLeg(input).map(
+        (coordinates): Feature<LineString> => ({
+          type: "Feature",
+          properties: {},
+          geometry: { type: "LineString", coordinates },
+        }),
+      ),
+    ),
   };
 }
 
@@ -170,6 +233,19 @@ export function markerSpecs(input: OverlayInput): MarkerSpec[] {
     return [mean((p) => p.lon), mean((p) => p.lat)];
   };
   return [
+    ...homeLeg(input).map((ends): MarkerSpec => {
+      const [from, to] = ends;
+      const label = input.wayHome?.label ?? "";
+      const beside = "(drawn beside the way out)";
+      const [a, b] = [from as [number, number], to as [number, number]];
+      return {
+        lngLat: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
+        text: `${label}\n${beside}`,
+        title: `${label} ${beside}`,
+        variant: "violation",
+        offset: homeLabelOffset(ends),
+      };
+    }),
     { lngLat: lngLat(input.home), text: "🏠", title: "Home", variant: "home" },
     ...input.noFly.map((z): MarkerSpec => {
       const label = `No-fly: ${z.name}`;

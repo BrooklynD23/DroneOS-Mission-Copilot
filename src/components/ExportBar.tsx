@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import type { ExportFormat } from "@/lib/engine/worker-handler";
+import { EXPORT_OFF_PLAN_ONLY } from "@/lib/flow";
 import styles from "./ExportBar.module.css";
 
 export type ExportBarProps = {
@@ -55,7 +56,13 @@ export function ExportBar(p: ExportBarProps) {
         Every file is for simulation only and not validated for flight. The file
         formats are not yet verified against QGroundControl or DJI software.
       </p>
-      {p.blocked && <p className={styles.note}>Export disabled: {p.blocked}</p>}
+      {p.blocked && (
+        <p className={styles.note}>
+          {/* that one is already a whole sentence */}
+          {p.blocked === EXPORT_OFF_PLAN_ONLY ? "" : "Export disabled: "}
+          {p.blocked}
+        </p>
+      )}
       {p.error && (
         <p role="alert" className={styles.error}>
           <span aria-hidden="true">✗</span> {p.error}

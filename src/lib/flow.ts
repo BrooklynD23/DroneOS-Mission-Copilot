@@ -78,8 +78,18 @@ export function canAutoFix(s: FlowState): boolean {
 
 const APPROVED: readonly Phase[] = ["approved", "flying", "report"];
 
-/** Why export is off; only an approved route may leave the app. */
-export function exportBlocker(s: FlowState): string | undefined {
+export const EXPORT_OFF_PLAN_ONLY =
+  "Export is off: this route has not been flown in the simulator.";
+
+/**
+ * Why export is off; only an approved route may leave the app, and none from a
+ * plan-only site: the files call themselves validated in simulation.
+ */
+export function exportBlocker(
+  s: FlowState,
+  planOnly = false,
+): string | undefined {
+  if (planOnly) return EXPORT_OFF_PLAN_ONLY;
   if (s.stale) return "the route does not match the parameters yet.";
   if (!s.validation?.ok)
     return `${s.validation?.violations.length} violation(s) must be fixed first.`;

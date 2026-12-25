@@ -6,6 +6,7 @@ import type { LatLon } from "../schema/geo";
 import type { Waypoint } from "../schema/mission";
 import type { TelemetrySample } from "../schema/replay";
 import type { Violation } from "../schema/validation";
+import type { WayHome } from "../ui/way-home";
 import { elevationAt, type Frame, type MeshData } from "./terrain-mesh";
 import { TOKENS } from "./tokens";
 
@@ -24,6 +25,15 @@ export type RouteData = {
   /** Line segment pairs, one vertical drop per waypoint. */
   drops: Float32Array;
   markers: Marker[];
+  /** The leg from the last waypoint down to home, when asked for. */
+  wayHome?: HomeLeg;
+};
+export type HomeLeg = WayHome & {
+  ribbon: MeshData;
+  /** Line segment pairs: height above ground along the leg. */
+  sticks: Float32Array;
+  color: string;
+  labelAt: Vec3;
 };
 export type Drone = {
   id: string;
@@ -41,6 +51,11 @@ export type DronePose = {
 
 const RIBBON_HALF_M = 1;
 const CURTAIN_STEP_M = 10;
+// The leg home is kilometres long on a mountain: wider than the route ribbon.
+const HOME_HALF_M = 6;
+const DASH_PERIOD_M = 120;
+const DASH_SHARE = 0.6;
+const STICK_STEP_M = 80;
 
 const groundZ = (terrain: Terrain, frame: Frame, p: LatLon): number =>
   elevationAt(terrain, p) - frame.ground0;
@@ -56,11 +71,72 @@ const stepsFor = (frame: Frame, a: LatLon, b: LatLon, stepM: number) => {
   return Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / stepM));
 };
 
+// Straight in position and altitude, as the validator checks it.
+function buildHomeLeg(
+  from: RouteWaypoint,
+  { home, ...way }: WayHome & { home: LatLon },
+  frame: Frame,
+  terrain: Terrain,
+): HomeLeg {
+  const at = (f: number) => {
+    const p = between(from, home, f);
+    const z = from.alt_m * (1 - f);
+    return { xy: frame.xy(p), z, ground: groundZ(terrain, frame, p) };
+  };
+  const [ax, ay] = frame.xy(from);
+  const [bx, by] = frame.xy(home);
+  const len = Math.hypot(bx - ax, by - ay) || 1;
+  const nx = (-(by - ay) / len) * HOME_HALF_M;
+  const ny = ((bx - ax) / len) * HOME_HALF_M;
+
+  // Dashed when failing, so the state is not carried by colour alone.
+  const dashes = way.failing ? Math.max(3, Math.round(len / DASH_PERIOD_M)) : 1;
+  const share = way.failing ? DASH_SHARE : 1;
+  const positions: number[] = [];
+  const indices: number[] = [];
+  for (let i = 0; i < dashes; i++) {
+    const a = at(i / dashes);
+    const b = at((i + share) / dashes);
+    const v = positions.length / 3;
+    positions.push(a.xy[0] - nx, a.xy[1] - ny, a.z);
+    positions.push(b.xy[0] - nx, b.xy[1] - ny, b.z);
+    positions.push(b.xy[0] + nx, b.xy[1] + ny, b.z);
+    positions.push(a.xy[0] + nx, a.xy[1] + ny, a.z);
+    indices.push(v, v + 1, v + 2, v, v + 2, v + 3);
+  }
+
+  const sticks: number[] = [];
+  let labelAt: Vec3 = [ax, ay, from.alt_m];
+  let highest = -Infinity;
+  const n = Math.max(2, Math.ceil(len / STICK_STEP_M));
+  for (let k = 1; k < n; k++) {
+    const p = at(k / n);
+    const clearance = p.z - p.ground;
+    if (clearance <= 0) continue;
+    sticks.push(p.xy[0], p.xy[1], p.z, p.xy[0], p.xy[1], p.ground);
+    if (clearance > highest) {
+      highest = clearance;
+      labelAt = [p.xy[0], p.xy[1], p.z];
+    }
+  }
+  return {
+    ...way,
+    ribbon: {
+      positions: new Float32Array(positions),
+      indices: new Uint32Array(indices),
+    },
+    sticks: new Float32Array(sticks),
+    color: way.failing ? TOKENS.bad : TOKENS.route,
+    labelAt,
+  };
+}
+
 export function buildRoute(
   waypoints: readonly RouteWaypoint[],
   violations: readonly Violation[],
   frame: Frame,
   terrain: Terrain,
+  wayHome?: WayHome & { home: LatLon },
 ): RouteData {
   // Leg i runs from waypoint i-1 to waypoint i, as in `Violation.leg`.
   const codes = waypoints.map((w, i) => [
@@ -132,6 +208,16 @@ export function buildRoute(
       }),
     ),
     markers,
+    ...(wayHome && waypoints.length > 0
+      ? {
+          wayHome: buildHomeLeg(
+            waypoints.at(-1) as RouteWaypoint,
+            wayHome,
+            frame,
+            terrain,
+          ),
+        }
+      : {}),
   };
 }
 

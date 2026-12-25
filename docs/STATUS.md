@@ -21,6 +21,13 @@
 | WAVE-16 swarm-research-api | passed | — |
 | WAVE-17 tier-b-sitl | planned | needs HUMAN-04 |
 | WAVE-18 research-ui | passed | — |
+| WAVE-19 mountain-routes | passed | gate ok 2026-12-25; independent review passed, minor fixes checked by rerun; e2e 27/27 with the installed Chromium; plan only, not flown |
+| WAVE-20 weather | planned | needs airframe-twin WAVE-01 and HUMAN-10 |
+| WAVE-21 fly-the-mountain | in progress | — |
+| WAVE-22 handover | planned | needs WAVE-20, 21 and HUMAN-13 |
+| WAVE-23 possible-match | planned | — |
+| WAVE-24 search-score | planned | needs WAVE-21, 23 |
+| WAVE-25 case-studies | planned | needs WAVE-22 and HUMAN-12 |
 
 | Human doc | Status |
 |---|---|
@@ -33,6 +40,10 @@
 | HUMAN-07 workstation-rust-gpu | pending |
 | HUMAN-08 google-tiles-key (optional) | deferred (PLAN-10 D24) |
 | HUMAN-09 build-yosemite-site-pack | pending (after WAVE-10) |
+| HUMAN-10 shared-weather-files | pending (after airframe-twin WAVE-01) |
+| HUMAN-11 baldy-extras (optional) | pending |
+| HUMAN-12 choose-cases | pending |
+| HUMAN-13 shared-messages | pending (after airframe-twin WAVE-02) |
 
 ## Blockers
 | 2026-10-15 | WAVE-07-e2e-deploy-release.md | blocked-human | HUMAN-02 (Vercel deploy) verification failed.   - Doc: docs/HUMAN-02-vercel-deploy.md   - Command (run from P3-droneos-mission-copilot): test -n "$DEMO_URL" && curl -fsS "$DEMO_URL/api/plan" | grep -q '"live_available"' && curl -fsS -o /dev/null "$DEMO_URL/replays/north-roof/manifest.json"   - Exit code: 1   - Output: none. DEMO_URL is unset in this shell, so the first test fails and curl never runs.   - Cause: HUMAN-02 steps 1-7 (Vercel deploy, export DEMO_URL, GitHub variable) are not done or not exported to this shell.   - Next: deploy on Vercel, export DEMO_URL=https://<project>.vercel.app in your shell profile, rerun the command, then rerun WAVE-07. |
@@ -43,6 +54,7 @@
 - 2026-12-23: WAVE-15 passed after one review failure (proposal breaches); see HANDOFF-15-wave.md, including its known limits.
 - 2026-12-23: WAVE-16 passed after one review failure (unfair no-op credit and labelling); see HANDOFF-16-wave.md.
 - 2026-12-23: WAVE-18 passed after one review failure; WAVE-17 skipped (HUMAN-04). See HANDOFF-18-wave.md for owner decisions.
+- 2026-12-25: WAVE-19 passed; Mt. Baldy is in the app as a plan only. See HANDOFF-19-wave.md. Next: WAVE-21 (WAVE-20 waits for airframe-twin WAVE-01).
 
 - 2026-12-23: WAVE-13 done; see HANDOFF-13-wave.md.
 

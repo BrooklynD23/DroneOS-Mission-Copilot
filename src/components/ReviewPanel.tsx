@@ -14,6 +14,10 @@ export type ReviewPanelProps = {
   note?: string;
   approved: boolean;
   validation: ValidationResult;
+  /** The site checks height above ground, so show that check when it passes. */
+  heightChecked?: boolean;
+  /** Replay mode; see `DiffView`. */
+  recordedRepair?: boolean;
   diffs: readonly RepairDiff[];
   round: number;
   canRepair: boolean;
@@ -29,7 +33,10 @@ export function ReviewPanel(p: ReviewPanelProps) {
   const blocked = invalid || !!p.blocker;
   return (
     <section className={styles.panel} aria-label="Mission review">
-      <ConstraintBadges validation={p.validation} />
+      <ConstraintBadges
+        validation={p.validation}
+        heightChecked={p.heightChecked}
+      />
       <table className={styles.wps}>
         <caption>Waypoints ({p.waypoints.length})</caption>
         <thead>
@@ -53,7 +60,7 @@ export function ReviewPanel(p: ReviewPanelProps) {
           ))}
         </tbody>
       </table>
-      <DiffView diffs={p.diffs} />
+      <DiffView diffs={p.diffs} recorded={p.recordedRepair} />
       {p.note && <p className={styles.reason}>{p.note}</p>}
       {p.approved && (
         <p role="status" className={styles.reason}>

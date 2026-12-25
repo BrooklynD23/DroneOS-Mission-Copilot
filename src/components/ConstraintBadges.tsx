@@ -6,16 +6,18 @@ import styles from "./ReviewPanel.module.css";
 
 export function ConstraintBadges({
   validation,
+  heightChecked,
 }: {
   validation: ValidationResult;
+  heightChecked?: boolean;
 }) {
   return (
     <div>
       <p role="status" className={styles.summary}>
-        {summary(validation)}
+        {summary(validation, heightChecked)}
       </p>
       <ul className={styles.badges}>
-        {toBadges(validation).map((b) => (
+        {toBadges(validation, heightChecked).map((b) => (
           <li key={b.code} className={b.ok ? styles.ok : styles.bad}>
             {b.text}
           </li>

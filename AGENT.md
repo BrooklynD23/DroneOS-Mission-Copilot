@@ -57,7 +57,7 @@ docs/               PLAN, WAVE, HUMAN, RESEARCH, STATUS
 4. Immutable updates; `.strict()` zod objects; exact version pins; no new deps without a PLAN-01 §7 row.
 5. Server trusts nothing from the client: re-parse with zod, load scenario by id, recompute validation.
 6. Request text is untrusted data: always inside `<request>…</request>`, never in the system prompt.
-7. Labels are honest: `LIVE`/`REPLAY`, `RECORDED SITL`/`SYNTHETIC`, `LLM repair`/`DETERMINISTIC FIX`, playback speed.
+7. Labels are honest: `LIVE`/`REPLAY`, `RECORDED SITL`/`SYNTHETIC`, `LLM repair` (live)/`Recorded repair` (replay)/`DETERMINISTIC FIX`, playback speed.
 8. Deliberate shortcuts carry a `ponytail:` comment naming the ceiling and upgrade path.
 9. Secrets only via env; never log keys, access codes or request text.
 10. Status is text + icon, never colour alone; every input labelled.

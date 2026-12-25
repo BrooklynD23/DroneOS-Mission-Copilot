@@ -25,6 +25,7 @@ import {
 import type { LatLon, Ring } from "../schema/geo";
 import type { Violation } from "../schema/validation";
 import type { LoadedSite } from "../sites";
+import type { WayHome } from "../ui/way-home";
 import { buildBuildings } from "./buildings";
 import { type View, viewFor } from "./camera";
 import {
@@ -58,6 +59,8 @@ export type SceneInput = {
   violations: readonly Violation[];
   /** `display[].id` of the raster to drape. */
   layerId?: string;
+  /** Draw the leg from the last waypoint home. */
+  wayHome?: WayHome;
 };
 export type OutlineKind = "fence" | "nofly" | "area";
 export type ZoneLabel = {
@@ -75,9 +78,13 @@ export type SceneData = {
   outlines: { kind: OutlineKind; positions: Float32Array }[];
   /** Text for each outline: a zone is never identified by colour alone. */
   zones: ZoneLabel[];
+  droneScale: number;
 };
 
 const MAX_LABELS = 20;
+// The drone is a 10 m cone: fine up to here, a speck on a larger site.
+const SMALL_SITE_M = 1500;
+const METRES_PER_DRONE_SCALE = 400;
 
 function boundsAround(points: readonly LatLon[]): Bounds {
   const lats = points.map((p) => p.lat);
@@ -120,6 +127,11 @@ export function describeScene(input: SceneInput): SceneData {
   const frame = makeFrame(input.home, grid);
   const layer = site?.site.display?.find((l) => l.id === input.layerId);
   const drape = layer ? buildDrape(grid, frame, layer.bounds) : null;
+  const corners = input.geofence.map(frame.xy);
+  const span = (i: 0 | 1) =>
+    Math.max(...corners.map((c) => c[i])) -
+    Math.min(...corners.map((c) => c[i]));
+  const across = Math.hypot(span(0), span(1));
   const rings: { kind: OutlineKind; text: string; ring: Ring }[] = [
     { kind: "fence", text: "FENCE", ring: input.geofence },
     ...input.noFly.map((z) => ({
@@ -143,7 +155,14 @@ export function describeScene(input: SceneInput): SceneData {
         ? buildCanopy(site.surface, grid, frame)
         : null,
     buildings: buildBuildings(site?.buildings ?? [], frame),
-    route: buildRoute(input.waypoints, input.violations, frame, grid),
+    route: buildRoute(
+      input.waypoints,
+      input.violations,
+      frame,
+      grid,
+      input.wayHome && { ...input.wayHome, home: input.home },
+    ),
+    droneScale: across > SMALL_SITE_M ? across / METRES_PER_DRONE_SCALE : 1,
     outlines: rings.map(({ kind, ring }) => ({
       kind,
       positions: buildOutline(ring, frame, grid),
@@ -294,6 +313,22 @@ export function buildObjects(
     m.geometry.setAttribute("color", new BufferAttribute(ribbon.colors, 3));
     group.add(m, mesh("curtains", curtains, translucent(TOKENS.route, 0.15)));
   }
+  const way = data.route.wayHome;
+  if (way) {
+    const material = new MeshBasicMaterial({
+      color: way.color,
+      side: DoubleSide,
+    });
+    group.add(
+      mesh("way-home", way.ribbon, material),
+      lines("way-home-heights", way.sticks, way.color),
+    );
+    const label = way.failing && options.makeLabel?.(way.label, way.color);
+    if (label) {
+      label.position.set(way.labelAt[0], way.labelAt[1], way.labelAt[2] + 40);
+      group.add(label);
+    }
+  }
   if (markers.length) {
     group.add(lines("drops", drops, TOKENS.mute));
     const dots = new InstancedMesh(
@@ -323,7 +358,11 @@ export function buildObjects(
 }
 
 /** One cone per pose, added, moved and removed by id. */
-export function placeDrones(group: Group, poses: readonly DronePose[]): void {
+export function placeDrones(
+  group: Group,
+  poses: readonly DronePose[],
+  scale = 1,
+): void {
   const wanted = new Set(poses.map((p) => `drone:${p.id}`));
   for (const child of [...group.children]) {
     if (child.name.startsWith("drone:") && !wanted.has(child.name)) {
@@ -343,6 +382,7 @@ export function placeDrones(group: Group, poses: readonly DronePose[]): void {
       group.add(drone);
     }
     drone.position.set(...pose.position);
+    drone.scale.setScalar(scale);
     drone.rotation.z = pose.heading;
   }
 }

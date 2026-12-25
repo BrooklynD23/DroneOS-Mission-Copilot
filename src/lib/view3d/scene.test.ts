@@ -200,3 +200,35 @@ describe("drones", () => {
     expect(poseAttribute([pose("a", 1.26)])).toBe("a:1.3,2.0,3.0");
   });
 });
+
+describe("large sites and the way home", () => {
+  const wide = [
+    { lat: 47, lon: 8 },
+    { lat: 47, lon: 8.026 },
+    { lat: 47.018, lon: 8.026 },
+  ];
+  const wayHome = { failing: true, label: "✗ Way home: high" };
+
+  it("enlarges the drone only where the site is 2 km across", () => {
+    expect(describeScene({ ...input, site: null }).droneScale).toBe(1);
+    const big = describeScene({ ...input, site: null, geofence: wide });
+    expect(big.droneScale).toBeGreaterThan(5);
+    const g = buildObjects(big);
+    placeDrones(g, [{ id: "a", position: [0, 0, 0], heading: 0 }], 7);
+    expect(g.getObjectByName("drone:a")?.scale.x).toBe(7);
+  });
+
+  it("adds the way home and its label only when asked", () => {
+    const makeLabel = vi.fn(() => new Sprite());
+    const without = buildObjects(describeScene({ ...input, site: null }), {
+      makeLabel,
+    });
+    expect(without.getObjectByName("way-home")).toBeUndefined();
+    const g = buildObjects(describeScene({ ...input, site: null, wayHome }), {
+      makeLabel,
+    });
+    expect(g.getObjectByName("way-home")).toBeDefined();
+    expect(g.getObjectByName("way-home-heights")).toBeDefined();
+    expect(makeLabel).toHaveBeenCalledWith(wayHome.label, TOKENS.bad);
+  });
+});

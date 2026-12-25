@@ -89,6 +89,7 @@ export function Mission3D(props: Mission3DProps) {
   const framed = useRef("");
   const { site, home, geofence, noFly, area, waypoints, violations, tracks } =
     props;
+  const { wayHome } = props;
 
   // Renderer lifecycle. WebGPURenderer falls back to WebGL 2 by itself.
   useEffect(() => {
@@ -158,8 +159,19 @@ export function Mission3D(props: Mission3DProps) {
         waypoints,
         violations,
         layerId,
+        wayHome,
       }),
-    [site, home, geofence, noFly, area, waypoints, violations, layerId],
+    [
+      site,
+      home,
+      geofence,
+      noFly,
+      area,
+      waypoints,
+      violations,
+      layerId,
+      wayHome,
+    ],
   );
 
   const ribbons = useMemo(
@@ -201,12 +213,13 @@ export function Mission3D(props: Mission3DProps) {
 
   const poses = dronePoses(props.drones, props.t, data.frame);
   useEffect(() => {
-    if (group) placeDrones(group, poses);
+    if (group) placeDrones(group, poses, data.droneScale);
   });
 
   const layers = site?.site.display ?? [];
   const attribution = attributionLines(site, layerId);
   const bad = data.route.markers.filter((m) => m.bad);
+  const way = data.route.wayHome;
 
   return (
     <section
@@ -216,6 +229,7 @@ export function Mission3D(props: Mission3DProps) {
       data-ready={group !== null}
       data-drones={poseAttribute(poses)}
       data-tracks={ribbons.map((r) => r.id).join(" ")}
+      data-way-home={way && (way.failing ? "failing" : "ok")}
     >
       <div ref={host} className={styles.canvas} />
       <p className={styles.badge}>3D PREVIEW</p>
@@ -240,8 +254,9 @@ export function Mission3D(props: Mission3DProps) {
           ))}
         </fieldset>
       )}
-      {bad.length > 0 && (
+      {(bad.length > 0 || way?.failing) && (
         <ul className={styles.violations}>
+          {way?.failing && <li>{way.label}</li>}
           {bad.map((m) => (
             <li key={m.id}>⚠ {m.label}</li>
           ))}

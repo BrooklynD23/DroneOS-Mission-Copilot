@@ -20,6 +20,7 @@ import {
   buildingsData,
   COLORS,
   hillshadeData,
+  homeLegLayers,
   markerSpecs,
   overlayData,
   overlayLayers,
@@ -27,6 +28,7 @@ import {
   SELECT_FLAGS,
   siteLayers,
 } from "../lib/ui/map-layers";
+import type { WayHome } from "../lib/ui/way-home";
 import styles from "./MapView.module.css";
 
 type NoFly = { id: string; name: string; ring: Ring };
@@ -46,6 +48,8 @@ export type MapViewProps = {
   badWaypointIds: readonly string[];
   drone?: LatLon;
   pois: readonly Poi[];
+  /** Draw the leg from the last waypoint home. */
+  wayHome?: WayHome;
 };
 
 const AREA_ID = "00000000-0000-4000-8000-000000000001";
@@ -216,6 +220,7 @@ export function MapView(props: MapViewProps) {
     badWaypointIds,
     pois,
     drone,
+    wayHome,
   } = props;
   const bad = badWaypointIds.join();
 
@@ -233,11 +238,13 @@ export function MapView(props: MapViewProps) {
       path,
       badWaypointIds,
       pois,
+      wayHome,
     };
-    draw(map, overlayData(input), overlayLayers());
+    draw(map, overlayData(input), [...overlayLayers(), ...homeLegLayers()]);
     const markers: Marker[] = markerSpecs(input).map((m) =>
       new ml.Marker({
         element: markerElement(styles[m.variant], m.text, m.title),
+        offset: m.offset,
       })
         .setLngLat(m.lngLat)
         .addTo(map),
@@ -245,7 +252,19 @@ export function MapView(props: MapViewProps) {
     return () => {
       for (const m of markers) m.remove();
     };
-  }, [ready, home, geofence, noFly, props.area, editableArea, path, bad, pois]);
+  }, [
+    ready,
+    home,
+    geofence,
+    noFly,
+    props.area,
+    editableArea,
+    path,
+    bad,
+    pois,
+    wayHome?.failing,
+    wayHome?.label,
+  ]);
 
   // Keep the whole route in view: a violating waypoint can leave the geofence.
   useEffect(() => {

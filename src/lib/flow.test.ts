@@ -248,6 +248,16 @@ describe("flow spec edits", () => {
       expect(exportBlocker({ ...base, phase })).toBeUndefined();
   });
 
+  it("never lets a plan-only route out of the app", () => {
+    for (const phase of ["approved", "flying", "report"] as const)
+      expect(exportBlocker({ ...base, phase }, true)).toBe(
+        "Export is off: this route has not been flown in the simulator.",
+      );
+    expect(
+      exportBlocker({ ...base, phase: "approved" }, false),
+    ).toBeUndefined();
+  });
+
   it("revokes approval when the route is edited", () => {
     for (const phase of ["approved", "flying", "report"] as const) {
       const s = reduce({ ...base, phase }, { type: "EDIT_SPEC", spec: next });

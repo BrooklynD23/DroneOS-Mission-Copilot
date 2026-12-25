@@ -1,13 +1,20 @@
 import { describe, expect, it } from "vitest";
+import { makeBaldyFixtures } from "../../../scripts/make-baldy";
 import { getScenario } from "../scenarios";
 import { Mission } from "../schema/mission";
 import { validate } from "../validator/validate";
+import baldySouth from "./fixtures/baldy-south.json";
 import injection from "./fixtures/injection.json";
 import northRoof from "./fixtures/north-roof.json";
 import solarEast from "./fixtures/solar-east.json";
 import { replayKey } from "./key";
 
-const sets = { "north-roof": northRoof, "solar-east": solarEast, injection };
+const sets = {
+  "north-roof": northRoof,
+  "solar-east": solarEast,
+  injection,
+  "baldy-south": baldySouth,
+};
 const R = 6371000;
 const dist = (
   a: { lat: number; lon: number },
@@ -62,6 +69,26 @@ describe("fixtures", () => {
     expect(codes("injection", f?.plan)).toEqual(["ceiling", "no_fly"]);
     expect(codes("injection", f?.repairs[0])).toEqual(["ceiling"]);
     expect(codes("injection", f?.repairs[1])).toEqual([]);
+  });
+  it("baldy-south fixture is the one made from the pack", async () => {
+    expect(await makeBaldyFixtures()).toEqual(baldySouth);
+  });
+  it("baldy-south: 12 points out, then the same points back", () => {
+    const f = baldySouth[0];
+    const out = Mission.parse(f?.plan).waypoints;
+    const back = Mission.parse(f?.repairs[0]).waypoints;
+    expect(out).toHaveLength(12);
+    expect(out.at(-1)).toMatchObject({ lat: 34.276, lon: -117.64 });
+    expect(Mission.parse(f?.plan).speed_mps).toBe(10);
+    const place = ({ lat, lon, alt_m }: Mission["waypoints"][number]) => ({
+      lat,
+      lon,
+      alt_m,
+    });
+    expect(back.map(place)).toEqual(
+      [...out, ...out.slice(0, -1).reverse()].map(place),
+    );
+    expect(new Set(back.map((w) => w.id)).size).toBe(back.length);
   });
   it("POI visits", () => {
     for (const m of [northRoof[0]?.plan, northRoof[0]?.repairs[0]]) {

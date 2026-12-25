@@ -1,0 +1,36 @@
+{
+  "id": "baldy-south",
+  "title": "Mt. Baldy south",
+  "home": {
+    "lat": 34.2645,
+    "lon": -117.629
+  },
+  "geofence": [
+    {
+      "lat": 34.262,
+      "lon": -117.648
+    },
+    {
+      "lat": 34.262,
+      "lon": -117.6263
+    },
+    {
+      "lat": 34.28,
+      "lon": -117.6263
+    },
+    {
+      "lat": 34.28,
+      "lon": -117.648
+    }
+  ],
+  "no_fly": [],
+  "ceiling_m": 900,
+  "agl_band_m": [
+    20,
+    120
+  ],
+  "attribution": [
+    "Terrain: USGS 3DEP 1/3 arc-second DEM, tile n35w118 (public domain)",
+    "Wilderness boundary: not checked"
+  ]
+}

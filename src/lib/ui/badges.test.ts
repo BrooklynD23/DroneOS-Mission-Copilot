@@ -78,3 +78,28 @@ describe("summary", () => {
     expect(summary(v)).toBe("✗ 3 violations in 2 of 7 checks");
   });
 });
+
+describe("sites with a height-above-ground check", () => {
+  it("shows it as passed and counts it", () => {
+    const b = toBadges(okResult, true);
+    expect(b.map((x) => x.label)).toEqual([...CODES, "HEIGHT ABOVE GROUND"]);
+    expect(b.at(-1)).toMatchObject({
+      ok: true,
+      text: "✓ HEIGHT ABOVE GROUND — ok",
+    });
+    expect(summary(okResult, true)).toBe("✓ All 8 checks pass");
+  });
+  it("counts it once when it fails", () => {
+    const v = {
+      ok: false,
+      violations: [{ code: "agl_ceiling" as const, detail: "high" }],
+      stats,
+    };
+    expect(toBadges(v, true)).toHaveLength(8);
+    expect(summary(v, true)).toBe("✗ 1 violations in 1 of 8 checks");
+  });
+  it("is not claimed where it does not apply", () => {
+    expect(toBadges(okResult, false).map((x) => x.label)).toEqual(CODES);
+    expect(summary(okResult, false)).toBe("✓ All 7 checks pass");
+  });
+});

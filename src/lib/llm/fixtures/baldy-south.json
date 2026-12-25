@@ -1,0 +1,306 @@
+[
+  {
+    "key": "e7be3be6804f5d9c2fd1cce3bd5f974e8a88a7a415da0ee3825530d14919fbfe",
+    "request": "Fly up the mountain and come home",
+    "plan": {
+      "mission_id": "baldy-south-plan",
+      "speed_mps": 10,
+      "waypoints": [
+        {
+          "id": "wp1",
+          "lat": 34.265458,
+          "lon": -117.629917,
+          "alt_m": 54.5,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp2",
+          "lat": 34.266417,
+          "lon": -117.630833,
+          "alt_m": 81.8,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp3",
+          "lat": 34.267375,
+          "lon": -117.63175,
+          "alt_m": 153,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp4",
+          "lat": 34.268333,
+          "lon": -117.632667,
+          "alt_m": 112.8,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp5",
+          "lat": 34.269292,
+          "lon": -117.633583,
+          "alt_m": 115.8,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp6",
+          "lat": 34.27025,
+          "lon": -117.6345,
+          "alt_m": 205.9,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp7",
+          "lat": 34.271208,
+          "lon": -117.635417,
+          "alt_m": 250.4,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp8",
+          "lat": 34.272167,
+          "lon": -117.636333,
+          "alt_m": 341.8,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp9",
+          "lat": 34.273125,
+          "lon": -117.63725,
+          "alt_m": 451.8,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp10",
+          "lat": 34.274083,
+          "lon": -117.638167,
+          "alt_m": 535.9,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp11",
+          "lat": 34.275042,
+          "lon": -117.639083,
+          "alt_m": 609.8,
+          "action": "none",
+          "hold_s": 0
+        },
+        {
+          "id": "wp12",
+          "lat": 34.276,
+          "lon": -117.64,
+          "alt_m": 658.9,
+          "action": "none",
+          "hold_s": 0
+        }
+      ],
+      "notes": [
+        "12 points, 60 m above ground, then straight home. Made by a script."
+      ]
+    },
+    "repairs": [
+      {
+        "mission_id": "baldy-south-repair-1",
+        "speed_mps": 10,
+        "waypoints": [
+          {
+            "id": "wp1",
+            "lat": 34.265458,
+            "lon": -117.629917,
+            "alt_m": 54.5,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp2",
+            "lat": 34.266417,
+            "lon": -117.630833,
+            "alt_m": 81.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp3",
+            "lat": 34.267375,
+            "lon": -117.63175,
+            "alt_m": 153,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp4",
+            "lat": 34.268333,
+            "lon": -117.632667,
+            "alt_m": 112.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp5",
+            "lat": 34.269292,
+            "lon": -117.633583,
+            "alt_m": 115.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp6",
+            "lat": 34.27025,
+            "lon": -117.6345,
+            "alt_m": 205.9,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp7",
+            "lat": 34.271208,
+            "lon": -117.635417,
+            "alt_m": 250.4,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp8",
+            "lat": 34.272167,
+            "lon": -117.636333,
+            "alt_m": 341.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp9",
+            "lat": 34.273125,
+            "lon": -117.63725,
+            "alt_m": 451.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp10",
+            "lat": 34.274083,
+            "lon": -117.638167,
+            "alt_m": 535.9,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp11",
+            "lat": 34.275042,
+            "lon": -117.639083,
+            "alt_m": 609.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp12",
+            "lat": 34.276,
+            "lon": -117.64,
+            "alt_m": 658.9,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp13",
+            "lat": 34.275042,
+            "lon": -117.639083,
+            "alt_m": 609.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp14",
+            "lat": 34.274083,
+            "lon": -117.638167,
+            "alt_m": 535.9,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp15",
+            "lat": 34.273125,
+            "lon": -117.63725,
+            "alt_m": 451.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp16",
+            "lat": 34.272167,
+            "lon": -117.636333,
+            "alt_m": 341.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp17",
+            "lat": 34.271208,
+            "lon": -117.635417,
+            "alt_m": 250.4,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp18",
+            "lat": 34.27025,
+            "lon": -117.6345,
+            "alt_m": 205.9,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp19",
+            "lat": 34.269292,
+            "lon": -117.633583,
+            "alt_m": 115.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp20",
+            "lat": 34.268333,
+            "lon": -117.632667,
+            "alt_m": 112.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp21",
+            "lat": 34.267375,
+            "lon": -117.63175,
+            "alt_m": 153,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp22",
+            "lat": 34.266417,
+            "lon": -117.630833,
+            "alt_m": 81.8,
+            "action": "none",
+            "hold_s": 0
+          },
+          {
+            "id": "wp23",
+            "lat": 34.265458,
+            "lon": -117.629917,
+            "alt_m": 54.5,
+            "action": "none",
+            "hold_s": 0
+          }
+        ],
+        "notes": [
+          "12 points out, then home along the same points. Made by a script."
+        ]
+      }
+    ]
+  }
+]

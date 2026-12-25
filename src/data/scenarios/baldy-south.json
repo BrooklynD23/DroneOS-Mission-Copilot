@@ -1,0 +1,30 @@
+{
+  "id": "baldy-south",
+  "title": "Mt. Baldy south",
+  "site_pack_id": "baldy-south",
+  "home": { "lat": 34.2645, "lon": -117.629 },
+  "area": [
+    { "lat": 34.2638, "lon": -117.6297 },
+    { "lat": 34.2753, "lon": -117.6407 },
+    { "lat": 34.2767, "lon": -117.6393 },
+    { "lat": 34.2652, "lon": -117.6283 }
+  ],
+  "constraints": {
+    "geofence": [
+      { "lat": 34.262, "lon": -117.648 },
+      { "lat": 34.262, "lon": -117.6263 },
+      { "lat": 34.28, "lon": -117.6263 },
+      { "lat": 34.28, "lon": -117.648 }
+    ],
+    "no_fly": [],
+    "ceiling_m": 900,
+    "min_alt_m": 5,
+    "max_waypoints": 50,
+    "max_leg_m": 2000,
+    "battery_wh": 120,
+    "cruise_power_w": 350,
+    "reserve_pct": 20
+  },
+  "pois": [],
+  "preset_requests": ["Fly up the mountain and come home"]
+}

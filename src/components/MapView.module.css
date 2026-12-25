@@ -20,6 +20,11 @@
     sans-serif;
 }
 .violation {
+  /* The way-home label has two lines. */
+  height: auto;
+  min-height: 24px;
+  white-space: pre-line;
+  text-align: center;
   padding: 0 4px;
   border-color: var(--bad);
   color: var(--bad);

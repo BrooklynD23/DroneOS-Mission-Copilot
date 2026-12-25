@@ -11,7 +11,7 @@ This is a **plan**, not a proven flight. The replay moves the drone along the ro
 ## Shared names (fixed before the task starts)
 - Site pack and scenario id: `baldy-south`. Box 34.2620, -117.6480 to 34.2800, -117.6263. Home 34.2645, -117.6290. Far end 34.2760, -117.6400.
 - Scenario values: 120 Wh and 350 W `[assumption: demo values]`, 20% reserve, longest leg 2,000 m, height band 20–120 m above **ground**, `ceiling_m` 900 above **home** (the far end is about 600 m higher).
-- Request text: "Survey up the ridge and come home".
+- Request text: "Fly up the mountain and come home".
 
 ## Tasks
 ### T19.1 — Pack, scenario, route, page

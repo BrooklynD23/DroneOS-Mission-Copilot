@@ -15,6 +15,8 @@ export type ReplayPlayerProps = {
   onSeek: (t: number) => void;
   onPlayPause: () => void;
   onSpeed: (s: Speed) => void;
+  /** Replaces the replay's battery reading; see `TelemetryStrip`. */
+  validatorBattery?: string;
 };
 
 const SPEEDS: readonly Speed[] = [1, 2, 4];
@@ -40,6 +42,7 @@ export function ReplayPlayer(p: ReplayPlayerProps) {
       <TelemetryStrip
         position={sampleAt(samples, p.t)}
         mode={samples[Math.max(i, 0)]?.mode}
+        validatorBattery={p.validatorBattery}
       />
       <div className={styles.controls}>
         <button type="button" onClick={p.onPlayPause} aria-pressed={p.playing}>
